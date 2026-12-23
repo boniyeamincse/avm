@@ -338,3 +338,74 @@ export async function updateRemediation(
     body: JSON.stringify(input),
   });
 }
+
+export type RiskPriority = "critical" | "high" | "medium" | "low";
+
+export interface RiskAssessment {
+  id: string;
+  finding: string;
+  vulnerability: string | null;
+  cve_id: string | null;
+  priority: RiskPriority;
+  score: number;
+  policy_version: string;
+  rationale: string[];
+  recommended_due_date: string | null;
+  created_at: string;
+}
+
+export interface TenantSlaPolicy {
+  id: string;
+  critical_days: number;
+  high_days: number;
+  medium_days: number;
+  low_days: number;
+  updated_by: number | null;
+  updated_at: string;
+}
+
+export async function fetchRiskAssessments(
+  tenantId?: string,
+  page = 1,
+  filters?: { finding?: string; priority?: string },
+): Promise<Page<RiskAssessment>> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (filters?.finding) params.set("finding", filters.finding);
+  if (filters?.priority) params.set("priority", filters.priority);
+  const headers = tenantId ? { "X-Tenant-ID": tenantId } : undefined;
+  return request<Page<RiskAssessment>>(`/api/v1/risk-assessments/?${params.toString()}`, { headers });
+}
+
+export async function evaluateRisk(
+  input: { finding: string; cve_id?: string },
+  csrfToken: string,
+  tenantId?: string,
+): Promise<RiskAssessment> {
+  const headers: Record<string, string> = { "X-CSRFToken": csrfToken };
+  if (tenantId) headers["X-Tenant-ID"] = tenantId;
+  return request<RiskAssessment>("/api/v1/risk-assessments/evaluate/", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchSlaPolicies(tenantId?: string): Promise<Page<TenantSlaPolicy>> {
+  const headers = tenantId ? { "X-Tenant-ID": tenantId } : undefined;
+  return request<Page<TenantSlaPolicy>>("/api/v1/sla-policies/", { headers });
+}
+
+export async function updateSlaPolicy(
+  id: string,
+  input: Pick<TenantSlaPolicy, "critical_days" | "high_days" | "medium_days" | "low_days">,
+  csrfToken: string,
+  tenantId?: string,
+): Promise<TenantSlaPolicy> {
+  const headers: Record<string, string> = { "X-CSRFToken": csrfToken };
+  if (tenantId) headers["X-Tenant-ID"] = tenantId;
+  return request<TenantSlaPolicy>(`/api/v1/sla-policies/${id}/`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(input),
+  });
+}

@@ -90,7 +90,7 @@ const MENU_SECTIONS: NavSection[] = [
     icon: ShieldCheck,
     items: [
       { label: "Risk Overview" },
-      { label: "Risk Prioritization" },
+      { href: "/risk", label: "Risk Prioritization", status: "implemented" },
       { label: "Business Impact" },
       { label: "Accepted Risks" },
     ],
@@ -147,7 +147,7 @@ const MENU_SECTIONS: NavSection[] = [
       { label: "Scan Credentials" },
       { label: "Notifications" },
       { label: "Audit Logs" },
-      { label: "System Settings" },
+      { href: "/settings", label: "System Settings", status: "implemented" },
     ],
   },
 ];
@@ -164,7 +164,9 @@ const BREADCRUMBS: Record<string, string> = {
   "/assets/groups": "Asset Groups",
   "/assessments": "Authorization Requests",
   "/findings": "All Findings",
+  "/risk": "Risk Prioritization",
   "/remediation": "Remediation Tasks",
+  "/settings": "Settings",
 };
 
 function isActive(pathname: string, href: string): boolean {
