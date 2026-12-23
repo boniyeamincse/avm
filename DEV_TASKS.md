@@ -35,7 +35,7 @@
 | DEV-004 | Authorization/scope records and approve/revoke workflow | P0 | `DONE` | Tenant-bound evidence, explicit scope/exclusions, validity, approve/reject/revoke, no self-approval, append-only transition events, and tenant/role/transition tests. No scan execution was added. 18 backend tests pass. Commit `3fec93c`. |
 | DEV-005 | Audit events and tenant membership API | P0 | `DONE` | Tenant-admin membership read/create/update; last-active-admin protection; tenant-scoped read-only audit API; audit records for asset, membership, and authorization mutations; 26 backend tests pass. Commit `b82d5d0`. |
 | DEV-006 | Select and integrate production identity provider (OIDC) | P0 | `BLOCKED` | Product owner must select provider and deployment/redirect/session policy. Current API uses Django sessions only; do not claim OIDC support. |
-| DEV-007 | Frontend foundation and asset inventory screens | P1 | `NEXT` | Use React/TypeScript/Next.js as the reversible prototype baseline from the idea; build asset list/create/detail/update and tenant/session states. OIDC and public production launch remain blocked pending product decisions. |
+| DEV-007 | Frontend foundation and asset inventory screens | P1 | `DONE` | Next.js/React/TypeScript workspace; Django same-origin API proxy; tenant selection and CSRF/session bootstrap; asset inventory and authorization request/review UIs; filters, pagination, loading/empty/error/session/mobile states. Frontend lint/build and 31 backend tests pass. Prototype only; OIDC remains separate. Commit recorded in work log. |
 | DEV-008 | Versioned OpenAPI contract for implemented APIs | P1 | `DONE` | Generated OpenAPI 3.0.3 from implemented routes/serializers; schema route/operation test and CI drift validation pass. Commit `b609eff`. |
 | DEV-009 | Safe scan-job orchestration and lab-only adapter | P0 | `BLOCKED` | Requires DEV-004, explicit lab authorization, scanner/tool/license selection, threat review, worker isolation and egress/resource controls. Never scan an unapproved target. |
 | DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `PLANNED` | Keep separate from V1 source severity; version feeds/policies; show rationale; test remediation verification and exceptions. |
@@ -48,7 +48,7 @@
 | DEC-001 | Django REST Framework and PostgreSQL are the initial backend direction. | Proposed; code currently uses Django REST Framework and supports PostgreSQL configuration. | Revisit if implementation or deployment evidence requires a change. |
 | DEC-002 | Initial API authentication uses Django sessions; production OIDC provider is not selected. | Open | Product/engineering to choose provider and integration model before production authentication work. |
 | DEC-003 | Active scanning is prohibited until authorization/scope enforcement, worker isolation, explicit lab approval, and scanner/tool review are complete. | Required safety gate | Security owner to approve DEV-009 acceptance before any scan execution. |
-| DEC-004 | Frontend stack remains a proposal from the idea (React/TypeScript/Next.js). | Used only as a reversible prototype baseline; production decision remains open. | Confirm before external release. |
+| DEC-004 | Frontend stack remains a proposal from the idea (React/TypeScript/Next.js). | Used as a reversible local prototype; production identity and deployment remain open. | Revisit before external release. |
 | DEC-005 | Requesters cannot approve their own authorization; only tenant admins can approve/reject; requester or tenant admin can revoke an approval. | Implemented as the V1 default; product/security owner should confirm before pilot. | Review role separation policy before external deployment. |
 | DEC-006 | The tenant must retain at least one active administrator; membership deletion is disabled; only superusers can provision initial tenants/memberships in Django admin. | Enforced by the membership API/admin boundary. | Review before production onboarding and document break-glass ownership. |
 | DEC-007 | OpenAPI 3.0.3 is generated from Django REST Framework routes/serializers with drf-spectacular and checked against the committed schema in CI. | Implemented; schema endpoint and CI drift check are active. | Update the contract only with implementation changes and passing schema validation. |
@@ -136,6 +136,17 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** Django check passed; 27 tests passed; migration drift check passed; schema validation and generated-file diff passed; workflow YAML parsed; 27 Markdown links checked with no broken links.
 - **Commit:** `b609eff`
 - **Decisions/blockers:** OIDC and scan execution remain out of contract until their blocked decisions/acceptance gates are resolved.
+
+### 2026-12-23 — V1 asset inventory frontend prototype
+
+- **Task IDs:** DEV-007
+- **Contributor:** GitHub Copilot (VS Code coding agent)
+- **AI model:** GPT-6 Luna
+- **Changes:** Added a responsive Next.js/React workspace backed by Django APIs, CSRF/session bootstrap, tenant selector, asset create/update and authorization request/review screens, type/status filters, client text filter, criticality sort, backend pagination, and API/session/empty/error states. Fixed a missing assessment-page icon import found in browser verification. No OIDC or scanner UI was added.
+- **Files/areas:** `frontend/`, `backend/config/`, `backend/apps/core/tests.py`, `.github/workflows/backend.yml`, `README.md`, `docs/AVM/API.md`
+- **Validation:** `npm run lint` and `npm run build` passed; Django checks and 31 tests passed; migration parity and OpenAPI drift passed; asset/assessment routes checked at desktop/mobile sizes with no runtime crash; unauthorized write controls disabled; API docs endpoints returned HTTP 200; no broken Markdown links.
+- **Commit:** Pending.
+- **Decisions/blockers:** DEC-004 is a reversible prototype selection only. OIDC stays blocked under DEC-002; no API write can work until a session and tenant membership exist.
 
 ### 2026-12-23 — Run local API and Swagger docs without Docker
 

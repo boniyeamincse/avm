@@ -48,6 +48,10 @@ The paths below are copied from the original project idea. Release mapping is in
 - Any active tenant member may read assets. Only `admin` and `analyst` memberships may create or update assets. `asset_owner` and `auditor` are read-only for this API.
 - Tenant membership management is restricted to the active tenant `admin` role. Audit-event reads are restricted to `admin` and `auditor` roles.
 
+### CSRF bootstrap support route
+
+`GET /api/csrf/` is a public support route outside the versioned API. It sets an HttpOnly `csrftoken` cookie and returns `{"csrfToken":"…"}` with a masked token for `X-CSRFToken` on unsafe session-authenticated requests. It does not authenticate the caller or grant tenant access. Non-GET methods return `405`.
+
 ### Routes and behavior
 
 | Method and path | Request | Success response | Access |

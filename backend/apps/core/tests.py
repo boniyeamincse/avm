@@ -622,3 +622,21 @@ class OpenApiSchemaTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertIn("swagger-ui", response.content.decode("utf-8").lower())
+
+    @override_settings(DEBUG=False)
+    def test_schema_is_staff_only_outside_debug_mode(self):
+        response = self.client.get(reverse("schema"), {"format": "json"})
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_csrf_bootstrap_returns_masked_token_and_http_only_cookie(self):
+        response = self.client.get(reverse("csrf-token"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.json()["csrfToken"])
+        self.assertTrue(response.cookies["csrftoken"]["httponly"])
+
+    def test_csrf_bootstrap_rejects_non_get_methods(self):
+        response = self.client.post(reverse("csrf-token"), {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)

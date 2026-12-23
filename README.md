@@ -6,7 +6,7 @@ See [DEV_TASKS.md](DEV_TASKS.md) for implementation status, next tasks, open dec
 
 ## Current implementation step
 
-**Step 3 — Membership administration and audit:** Tenant-admin membership list/create/update, protection against removing the last active admin, and tenant-scoped read-only audit events for API mutations. Scanner execution, OIDC integration, and frontend are not implemented yet.
+**Step 4 — Frontend prototype:** Responsive Next.js workspace with tenant-scoped asset inventory and authorization request/review screens. It uses Django session auth and a CSRF bootstrap; production OIDC and scanner execution are not implemented.
 
 The selected packages follow the proposed stack from the project idea. Treat this as the initial implementation choice, not a final architecture approval.
 
@@ -23,12 +23,13 @@ python -m pip install -r requirements.txt
 cd backend
 export DJANGO_DEBUG=true
 python manage.py migrate
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
 Open Swagger UI at `http://127.0.0.1:8000/api/docs/` or the OpenAPI schema at `http://127.0.0.1:8000/api/schema/`. In local `DEBUG` mode these read-only documentation pages do not require login. API endpoints still require authentication and tenant membership. The API base path is `/api/v1/`. If a user belongs to multiple tenants, send `X-Tenant-ID` with a tenant UUID for which they have an active membership. The server verifies membership and never accepts `tenant_id` from the asset request body.
 
-Initial tenant and first administrator membership provisioning is superuser-only through Django admin. After that, tenant administrators use the versioned membership API. Authorization approvals record scope and approval evidence but do not start a scan.
+After creating a superuser, use Django admin at `http://127.0.0.1:8000/admin/` to create the initial tenant and its first active `admin` membership. Tenant administrators can then manage additional memberships through the API. Authorization approvals record scope and approval evidence but do not start a scan.
 
 ## Tests
 
@@ -44,3 +45,22 @@ python manage.py test --settings=config.test_settings
 The implementation covers tenant-scoped asset inventory, authorization workflow, membership administration, and read-only audit access. The API contract and remaining V1 operations are listed in [docs/AVM/API.md](docs/AVM/API.md). No scan worker or scanner command is exposed.
 
 The generated OpenAPI 3.0.3 contract is checked in at [docs/AVM/openapi.yaml](docs/AVM/openapi.yaml). With `DJANGO_DEBUG=true`, the read-only schema at `/api/schema/` and Swagger UI at `/api/docs/` are available without login for local development. In non-debug environments, staff authentication is required. CI regenerates the schema and checks it against the committed contract.
+
+## Frontend prototype
+
+The React/TypeScript workspace runs on port `3000` and proxies `/api/*` to Django at `127.0.0.1:8000`. It includes asset management and authorization request/review workflows; approvals do not start a scan. Start it from the `frontend/` directory in a second terminal:
+
+```sh
+npm install
+npm run dev -- --hostname 127.0.0.1
+```
+
+Open `http://127.0.0.1:3000`. Sign into Django admin from the UI's sign-in link after the backend superuser and initial tenant membership have been created, then return and refresh. OIDC is not configured. For a different backend origin, set `AVM_API_ORIGIN` before starting Next.js. Local DEBUG settings trust the two localhost frontend origins; production origins must be explicitly configured and must not use DEBUG mode.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, testing requirements, and safety rules before opening a pull request.
+
+## License
+
+This project is open source. The license will be added once the maintainer selects one (see [CONTRIBUTING.md](CONTRIBUTING.md) § License).

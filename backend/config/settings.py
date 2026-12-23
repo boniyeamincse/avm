@@ -73,9 +73,14 @@ ALLOWED_HOSTS = [
     ).split(",")
     if host.strip()
 ]
+default_csrf_origins = (
+    "http://127.0.0.1:3000,http://localhost:3000" if DEBUG else ""
+)
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
-    for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    for origin in os.environ.get(
+        "DJANGO_CSRF_TRUSTED_ORIGINS", default_csrf_origins
+    ).split(",")
     if origin.strip()
 ]
 
