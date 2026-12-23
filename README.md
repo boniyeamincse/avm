@@ -4,6 +4,14 @@ Initial code implementation is starting from the V1 planning documents in [docs/
 
 See [DEV_TASKS.md](DEV_TASKS.md) for implementation status, next tasks, open decisions, and the AI/developer work log. Update it after each development session.
 
+## What it looks like
+
+![AVM asset inventory dashboard](images/avm-assets-desktop.png)
+
+The workspace UI above shows the **asset inventory** screen: summary cards (total, active, and critical assets plus API session state), a tenant selector, search and filters, and the registered-assets table. In the screenshot the user is not signed in yet, so the table shows the **session-required** state with a link to the local Django sign-in — after signing in with an active tenant membership, the same screen lists that tenant's assets and offers **Add asset** / edit actions.
+
+Other routes in the same shell: `/assessments` (authorization request and review workflow), plus placeholder pages for findings, remediation, integrations, and settings.
+
 ## Current implementation step
 
 **Step 4 — Frontend prototype:** Responsive Next.js workspace with tenant-scoped asset inventory and authorization request/review screens. It uses Django session auth and a CSRF bootstrap; production OIDC and scanner execution are not implemented.
