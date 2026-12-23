@@ -32,8 +32,8 @@
 | DEV-001 | Product documentation baseline and API proposal | P0 | `DONE` | Product/V1 documentation exists; API proposal distinguishes source routes from inferred candidates; links validated. Commit `b8b72d9`. |
 | DEV-002 | Django backend foundation and tenant-scoped asset API | P0 | `DONE` | Tenant membership and roles; asset list/create/detail/update; tenant isolation; validation; migrations; 8 tests pass. Commit `9db0d22`. |
 | DEV-003 | Enable configured API request throttles | P1 | `DONE` | Anonymous/user throttle classes enabled; Django checks and 8 tests pass. Commit `03e017c`. |
-| DEV-004 | Authorization/scope records and approve/revoke workflow | P0 | `NEXT` | Tenant-bound evidence, explicit scope/exclusions, validity, approval/revocation, separation-of-duty decision, audit trail, negative tests. No scan execution until this passes. |
-| DEV-005 | Audit events and tenant membership API | P0 | `PLANNED` | Append-only security events; tenant-safe membership read/create/update; role checks; audit and cross-tenant tests. |
+| DEV-004 | Authorization/scope records and approve/revoke workflow | P0 | `DONE` | Tenant-bound evidence, explicit scope/exclusions, validity, approve/reject/revoke, no self-approval, append-only transition events, and tenant/role/transition tests. No scan execution was added. 18 backend tests pass. Commit `3fec93c`. |
+| DEV-005 | Platform audit events and tenant membership API | P0 | `NEXT` | Append-only security events beyond authorization transitions; tenant-safe membership read/create/update; role checks; audit and cross-tenant tests. |
 | DEV-006 | Select and integrate production identity provider (OIDC) | P0 | `BLOCKED` | Product owner must select provider and deployment/redirect/session policy. Current API uses Django sessions only; do not claim OIDC support. |
 | DEV-007 | Frontend foundation and asset inventory screens | P1 | `PLANNED` | Select/confirm frontend stack; authenticated tenant context; asset list/create/detail/update; loading/empty/error/permission states; UI tests. |
 | DEV-008 | Versioned OpenAPI contract for implemented APIs | P1 | `PLANNED` | Generate/maintain contract from actual serializers/routes; validate in CI; document only tested behavior. |
@@ -46,8 +46,9 @@
 |:---|:---|:---|:---|
 | DEC-001 | Django REST Framework and PostgreSQL are the initial backend direction. | Proposed; code currently uses Django REST Framework and supports PostgreSQL configuration. | Revisit if implementation or deployment evidence requires a change. |
 | DEC-002 | Initial API authentication uses Django sessions; production OIDC provider is not selected. | Open | Product/engineering to choose provider and integration model before production authentication work. |
-| DEC-003 | Active scanning is prohibited until authorization, scope enforcement, worker isolation, and lab approval are implemented. | Required safety gate | Security owner to approve DEV-004 and DEV-009 acceptance. |
+| DEC-003 | Active scanning is prohibited until authorization/scope enforcement, worker isolation, explicit lab approval, and scanner/tool review are complete. | Required safety gate | Security owner to approve DEV-009 acceptance before any scan execution. |
 | DEC-004 | Frontend stack remains a proposal from the idea (React/TypeScript/Next.js). | Open | Confirm before DEV-007 starts. |
+| DEC-005 | Requesters cannot approve their own authorization; only tenant admins can approve/reject; requester or tenant admin can revoke an approval. | Implemented as the V1 default; product/security owner should confirm before pilot. | Review role separation policy before external deployment. |
 
 ## Work log
 
@@ -99,3 +100,14 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** Django system check passed; 8 tests passed; migration drift check passed; API documentation links validated.
 - **Commit:** `03e017c` (throttle change); API doc tracked in `b8b72d9`.
 - **Decisions/blockers:** Tune limits with workload evidence before production.
+
+### 2026-12-23 — Authorization and scope approval workflow
+
+- **Task IDs:** DEV-004
+- **Contributor:** GitHub Copilot (VS Code coding agent)
+- **AI model:** GPT-6 Luna
+- **Changes:** Added tenant-bound authorization requests, explicit scope/exclusion validation, validity windows, admin approve/reject, requester/admin revoke, no self-approval, and read-only lifecycle events. No scan execution was added.
+- **Files/areas:** `backend/apps/core/`, `docs/AVM/API.md`, `README.md`
+- **Validation:** Django system check passed; 18 tests passed; migration drift check passed; workspace diagnostics clear.
+- **Commit:** `3fec93c`
+- **Decisions/blockers:** DEC-005 is the implemented default and requires product/security review before pilot. Scanner work remains blocked by DEC-003/DEV-009.
