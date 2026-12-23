@@ -6,7 +6,7 @@ See [DEV_TASKS.md](DEV_TASKS.md) for implementation status, next tasks, open dec
 
 ## Current implementation step
 
-**Step 1 — Backend foundation:** Django REST Framework, tenant memberships, and tenant-scoped asset inventory. Scanner execution, OIDC integration, authorization approval, and frontend are not implemented yet.
+**Step 2 — Authorization and scope workflow:** Tenant-scoped authorization requests, explicit scope/exclusions, validity windows, approve/reject/revoke transitions, and request-level audit events. This records approval only; it does not start a scan. Scanner execution, OIDC integration, and frontend are not implemented yet.
 
 The selected packages follow the proposed stack from the project idea. Treat this as the initial implementation choice, not a final architecture approval.
 
@@ -37,4 +37,4 @@ python manage.py test --settings=config.test_settings
 
 ## API and security boundaries
 
-The implementation currently covers asset inventory only. The API proposal and unimplemented V1 operations are listed in [docs/AVM/API.md](docs/AVM/API.md). No scan worker or scanner command is exposed in this step.
+The implementation covers tenant-scoped asset inventory and authorization workflow only. The API contract and remaining V1 operations are listed in [docs/AVM/API.md](docs/AVM/API.md). No scan worker or scanner command is exposed.

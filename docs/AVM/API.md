@@ -8,7 +8,7 @@
 
 ## 1. Evidence and scope
 
-The repository now contains the first Django REST backend slice: tenant membership and asset inventory. There is still no checked-in OpenAPI/Swagger contract or running production service. This document distinguishes routes verified in source/tests from endpoint proposals in the [original idea](../idea.md) and inferred candidates. It must not be used as evidence that unimplemented routes exist or that the service was tested in production.
+The repository now contains a Django REST backend slice for tenant membership, asset inventory, and authorization/scope review. There is still no checked-in OpenAPI/Swagger contract or running production service. This document distinguishes routes verified in source/tests from endpoint proposals in the [original idea](../idea.md) and inferred candidates. It must not be used as evidence that unimplemented routes exist or that the service was tested in production.
 
 The implemented backend uses Django REST Framework `SessionAuthentication`, authenticated-user permissions, and active tenant memberships. OIDC is not integrated. See the [V1 PRD](V1/5、Ariba Vulnerability Manager-PRD文档-V1.md) and [system architecture](8、Ariba-Vulnerability-Manager-Architecture.md).
 
@@ -34,7 +34,7 @@ The paths below are copied from the original project idea. Release mapping is in
 
 ## 3. Implemented asset API contract
 
-**Evidence:** `backend/apps/core/urls.py`, `views.py`, `serializers.py`, `tenant_context.py`, `permissions.py`, `models.py`, and `tests.py`. Eight API tests cover asset behavior and tenant/role boundaries. No production runtime was exercised.
+**Evidence:** `backend/apps/core/urls.py`, `views.py`, `serializers.py`, `tenant_context.py`, `permissions.py`, `authorization_service.py`, `models.py`, and `tests.py`. Tests cover tenant boundaries, roles, validation, approval transitions, and audit events. No production runtime was exercised.
 
 ### Authentication and tenant context
 
@@ -85,9 +85,50 @@ The paths below are copied from the original project idea. Release mapping is in
 
 Responses use DRF's standard JSON behavior. A project-wide error envelope has not been defined. Per-user and anonymous throttle rates are configured at 120/minute and 20/minute respectively; tune them from observed workload before production.
 
+### Authorization and scope API
+
+These routes were added after the original idea and are implemented as V1 workflow operations. Authorization approval is an auditable record only; **it does not enqueue or execute a scan**.
+
+| Method and path | Behavior | Access |
+|:---|:---|:---|
+| `GET /api/v1/authorizations/` | List tenant-scoped requests; standard DRF page envelope, page size 50 | Any active tenant member |
+| `POST /api/v1/authorizations/` | Submit a pending request and append a `requested` event; returns `201` | `admin`/`analyst`; `asset_owner` only for an asset assigned to that user |
+| `GET /api/v1/authorizations/{id}/` | Read request and its ordered transition events; foreign-tenant IDs return `404` | Any active tenant member |
+| `POST /api/v1/authorizations/{id}/approve/` | `pending → approved`; returns `200` and appends an approval event | Tenant `admin` only; requester cannot approve their own request; approval is rejected if `valid_until` has passed |
+| `POST /api/v1/authorizations/{id}/reject/` | `pending → rejected`; returns `200` and appends a rejection event | Tenant `admin` only; non-empty `reason` required |
+| `POST /api/v1/authorizations/{id}/revoke/` | `approved → revoked`; returns `200` and appends a revocation event | Original requester or tenant `admin`; non-empty `reason` required |
+
+There are no `PUT`, `PATCH`, or `DELETE` operations for authorization requests. Scope, evidence reference, and validity are immutable after submission; a correction requires a new request. Only the listed lifecycle actions can change status.
+
+#### Request fields
+
+| Field | Type | Required | Validation / meaning |
+|:---|:---|:---:|:---|
+| `asset` | UUID | Yes | Must identify an active asset in the selected tenant; cross-tenant assets are excluded from lookup |
+| `purpose` | string | Yes | Trimmed; 1–1000 characters |
+| `evidence_reference` | string | Yes | Trimmed reference (for example, an internal change/approval record); AVM does not fetch or upload the referenced evidence |
+| `scope_targets` | string array | Yes | 1–100 explicit, non-empty entries; each at most 512 characters; wildcards and case-insensitive duplicates are rejected |
+| `excluded_targets` | string array | No | Defaults to `[]`; entries must exactly match included entries (case-insensitive); cannot exclude the complete scope |
+| `valid_from` | ISO 8601 timestamp | Yes | Must be earlier than `valid_until` |
+| `valid_until` | ISO 8601 timestamp | Yes | Approval is refused if already expired; validity also requires current time to be at/after `valid_from` |
+| `reason` | string | Action-specific | Optional for approval; required for rejection and revocation; maximum 500 characters |
+
+The server sets tenant, requester, status, reviewers, timestamps, and audit events. These fields are read-only to callers. `is_currently_valid` is computed as `status=approved` and `valid_from <= now < valid_until`; an expired request may still have stored status `approved`, but this flag is false. Scope entries are recorded and validated as strings only; no scanner currently consumes or executes them.
+
+#### Authorization error behavior
+
+| Condition | Status |
+|:---|:---:|
+| Invalid/missing fields, invalid time window, wildcard/duplicate scope, or invalid transition | `400` |
+| Missing membership, wrong role, or unauthorized tenant | `403` |
+| Request object belongs to another tenant | `404` |
+| `PUT`, `PATCH`, or `DELETE` | `405` |
+
+Audit events are visible as a read-only nested history on the authorization detail response. They are protected from mutation through the REST API and Django admin; a platform-wide audit-event API remains unimplemented.
+
 ## 4. Remaining cross-cutting contract requirements
 
-The following requirements come from planning documents. Tenant membership and authorization are implemented for the asset API only; scan, finding, remediation, reporting, and integration APIs do not exist yet.
+The following requirements come from planning documents. Tenant membership and authorization enforcement are implemented for asset and authorization APIs; scan, finding, remediation, reporting, and integration APIs do not exist yet.
 
 - Derive tenant context from authenticated membership; do not trust a tenant ID supplied by the caller as authorization.
 - Authorize every object read/write and every list/export operation within the tenant boundary.
@@ -126,8 +167,6 @@ The original route list is not sufficient to complete the V1 journeys in the PRD
 
 | V1 workflow gap | Candidate method/path | Why it is needed | Status |
 |:---|:---|:---|:---|
-| Create and review authorization | `POST /api/v1/authorizations/`, `GET /api/v1/authorizations/`, `GET /api/v1/authorizations/{authorization_id}/` | Scan dispatch depends on recorded authorization, scope, exclusions, approver, and expiry. | Inferred; approval model TBD |
-| Approve/revoke authorization | `POST /api/v1/authorizations/{authorization_id}/approve/`, `POST /api/v1/authorizations/{authorization_id}/revoke/` | Approval and revocation need explicit permission checks and audit events. | Inferred; separation of duties TBD |
 | List allowed scan profiles | `GET /api/v1/scan-profiles/` | The UI must select only server-approved profiles; client-supplied arbitrary scanner options are not allowed. | Inferred; profile ownership TBD |
 | Inspect job and run state | `GET /api/v1/scans/{scan_id}/`, `GET /api/v1/scans/{scan_id}/runs/`, `GET /api/v1/scans/{scan_id}/runs/{run_id}/` | Users need job/run state and safe failure details after create/start/cancel. | Inferred; decide whether `id` is a job or run ID |
 | Read/update a finding | `GET /api/v1/findings/{finding_id}/`, `PATCH /api/v1/findings/{finding_id}/` | V1 triage, assignment, disposition, and resolution notes need detail and controlled updates. | Inferred; state transition rules TBD |
@@ -139,7 +178,7 @@ The candidate paths use the existing `/api/v1/` convention but remain subject to
 
 ### Release placement requiring confirmation
 
-- V1: assets, authorization/scope, scan jobs/runs, findings, manual remediation tracking, memberships, and audit coverage.
+- V1: assets and authorization/scope review are implemented; scan jobs/runs, findings, manual remediation tracking, memberships API, and platform-wide audit coverage remain to be implemented.
 - V1.1 candidate: vulnerability-intelligence query, reports, risk-priority details, and verification operations.
 - V1.2 candidate: Wazuh and other connector management/status operations. A generic integration-status route should not imply that every provider is available in V1.
 
