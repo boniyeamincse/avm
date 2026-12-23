@@ -35,11 +35,13 @@
 | DEV-004 | Authorization/scope records and approve/revoke workflow | P0 | `DONE` | Tenant-bound evidence, explicit scope/exclusions, validity, approve/reject/revoke, no self-approval, append-only transition events, and tenant/role/transition tests. No scan execution was added. 18 backend tests pass. Commit `3fec93c`. |
 | DEV-005 | Audit events and tenant membership API | P0 | `DONE` | Tenant-admin membership read/create/update; last-active-admin protection; tenant-scoped read-only audit API; audit records for asset, membership, and authorization mutations; 26 backend tests pass. Commit `b82d5d0`. |
 | DEV-006 | Select and integrate production identity provider (OIDC) | P0 | `BLOCKED` | Product owner must select provider and deployment/redirect/session policy. Current API uses Django sessions only; do not claim OIDC support. |
-| DEV-007 | Frontend foundation and asset inventory screens | P1 | `DONE` | Next.js/React/TypeScript workspace; Django same-origin API proxy; tenant selection and CSRF/session bootstrap; asset inventory and authorization request/review UIs; filters, pagination, loading/empty/error/session/mobile states. Frontend lint/build and 31 backend tests pass. Prototype only; OIDC remains separate. Commit recorded in work log. |
+| DEV-007 | Frontend foundation and asset inventory screens | P1 | `DONE` | Next.js/React/TypeScript workspace; Django same-origin API proxy; tenant selection and CSRF/session bootstrap; asset inventory and authorization request/review UIs; filters, pagination, loading/empty/error/session/mobile states. Frontend lint/build and 31 backend tests pass. Prototype only; OIDC remains separate. Commits `6444714`, `c66e8e8`. |
 | DEV-008 | Versioned OpenAPI contract for implemented APIs | P1 | `DONE` | Generated OpenAPI 3.0.3 from implemented routes/serializers; schema route/operation test and CI drift validation pass. Commit `b609eff`. |
 | DEV-009 | Safe scan-job orchestration and lab-only adapter | P0 | `BLOCKED` | Requires DEV-004, explicit lab authorization, scanner/tool/license selection, threat review, worker isolation and egress/resource controls. Never scan an unapproved target. |
 | DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `PLANNED` | Keep separate from V1 source severity; version feeds/policies; show rationale; test remediation verification and exceptions. |
-| DEV-011 | Run local API docs without Docker | P1 | `DONE` | Debug mode uses SQLite; start Django locally and open Swagger/OpenAPI without login; API data routes retain authentication. Both docs endpoints returned HTTP 200. |
+| DEV-011 | Run local API docs without Docker | P1 | `DONE` | Debug mode uses SQLite; start Django locally and open Swagger/OpenAPI without login; API data routes retain authentication. Both docs endpoints returned HTTP 200. Commit `8d0f0e2`. |
+| DEV-012 | Findings API with triage and assignment | P0 | `NEXT` | Tenant-scoped finding list/detail/update; preserve source severity, confidence, and provenance; triage status transitions, assignment, and resolution notes; no scan execution required and no "verified" claim. Relevant tests plus OpenAPI regen pass. |
+| DEV-013 | Manual remediation API | P1 | `PLANNED` | Depends on DEV-012. Remediation list/detail/update with manual assignment, status transitions, and resolution note; verification remains V1.1 and must not be implied. |
 
 ## Decision log
 
@@ -169,3 +171,25 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** Frontend lint/build passed; browser confirms session prompt, no runtime crash, and disabled create action without a session.
 - **Commit:** `c66e8e8`.
 - **Decisions/blockers:** API continues to enforce authentication and tenant permissions server-side; this is only a usability guard.
+
+### 2026-12-23 — README screenshot gallery
+
+- **Task IDs:** DEV-007
+- **Contributor:** OpenCode
+- **AI model:** opencode/mimo-v2.6-flash-free
+- **Changes:** Added product screenshots to the README (overview, asset inventory, assessments, assessments session state, and mobile views), corrected swapped screenshot filenames with `git rename`, and referenced every image from the "What it looks like" section.
+- **Files/areas:** `README.md`, `images/`
+- **Validation:** Relative image links verified in rendered README; pushed to `main`.
+- **Commit:** `5f53f91`, `59fbc9d`
+- **Decisions/blockers:** none
+
+### 2026-12-23 — Docs capability-gap closure
+
+- **Task IDs:** DEV-001
+- **Contributor:** OpenCode
+- **AI model:** opencode/mimo-v2.6-flash-free
+- **Changes:** Audited the eight must-have product capabilities against the docs and closed three gaps: Smart remediation (CVE-derived recommended fixes), continuous network/cloud discovery wording, and severity-based SLA tiers (Critical 7d / High 30d / Medium 90d / Low 180d). Updated idea.md, product/release plan, feature menu, and API boundary consistently.
+- **Files/areas:** `docs/idea.md`, `docs/AVM/6、Ariba Vulnerability Manager-产品与版本规划.md`, `docs/AVM/10、Ariba Vulnerability Manager-功能菜单与版本规划.md`, `docs/AVM/API.md`
+- **Validation:** Grep confirms all eight capabilities are now documented across the planning set; no link changes.
+- **Commit:** `3fdfe2b`
+- **Decisions/blockers:** SLA day values are source-idea proposals and tenant-configurable; they are not customer commitments.
