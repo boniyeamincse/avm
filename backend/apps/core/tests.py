@@ -15,6 +15,7 @@ from .models import (
     AuthorizationEvent,
     AuthorizationRequest,
     Finding,
+    Remediation,
     Tenant,
     TenantMembership,
 )
@@ -871,9 +872,294 @@ class FindingApiTests(APITestCase):
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["title"], "Outdated OpenSSH")
 
+    def test_asset_filter_validates_uuid(self):
+        ok_res = self.client.get(self.url, {"asset": str(self.asset.id)})
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_res.data["count"], 1)
+
+        bad_res = self.client.get(self.url, {"asset": "not-a-uuid"})
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("asset", bad_res.data)
+
     def test_unauthenticated_requests_are_rejected(self):
         self.client.force_authenticate(user=None)
 
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class RemediationAPITests(APITestCase):
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name="Remediation Tenant")
+        self.other_tenant = Tenant.objects.create(name="Other Remediation Tenant")
+        self.analyst = User.objects.create_user(username="remed-analyst")
+        self.auditor = User.objects.create_user(username="remed-auditor")
+        self.asset_owner = User.objects.create_user(username="remed-owner")
+        self.stranger = User.objects.create_user(username="remed-stranger")
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.analyst,
+            role=TenantMembership.Role.ANALYST,
+        )
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.auditor,
+            role=TenantMembership.Role.AUDITOR,
+        )
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.asset_owner,
+            role=TenantMembership.Role.ASSET_OWNER,
+        )
+        TenantMembership.objects.create(
+            tenant=self.other_tenant,
+            user=self.stranger,
+            role=TenantMembership.Role.ADMIN,
+        )
+        self.asset = Asset.objects.create(
+            tenant=self.tenant,
+            name="Owned Host",
+            identifier="remed-owned.example.test",
+            asset_type=Asset.AssetType.SERVER,
+            owner=self.asset_owner,
+        )
+        self.unowned_asset = Asset.objects.create(
+            tenant=self.tenant,
+            name="Unowned Host",
+            identifier="remed-unowned.example.test",
+            asset_type=Asset.AssetType.SERVER,
+        )
+        self.foreign_asset = Asset.objects.create(
+            tenant=self.other_tenant,
+            name="Foreign Host",
+            identifier="remed-foreign.example.test",
+            asset_type=Asset.AssetType.SERVER,
+        )
+        self.finding = Finding.objects.create(
+            tenant=self.tenant,
+            asset=self.asset,
+            title="Upgrade OpenSSL",
+            source_severity=Finding.Severity.HIGH,
+        )
+        self.unowned_finding = Finding.objects.create(
+            tenant=self.tenant,
+            asset=self.unowned_asset,
+            title="Upgrade Kernel",
+            source_severity=Finding.Severity.MEDIUM,
+        )
+        self.foreign_finding = Finding.objects.create(
+            tenant=self.other_tenant,
+            asset=self.foreign_asset,
+            title="Foreign Finding",
+            source_severity=Finding.Severity.LOW,
+        )
+        self.remediation = Remediation.objects.create(
+            tenant=self.tenant,
+            finding=self.finding,
+            title="Patch OpenSSL to 3.0.15",
+            created_by=self.analyst,
+        )
+        self.foreign_remediation = Remediation.objects.create(
+            tenant=self.other_tenant,
+            finding=self.foreign_finding,
+            title="Foreign Remediation",
+            created_by=self.stranger,
+        )
+        self.client.force_authenticate(self.analyst)
+        self.url = reverse("remediation-list")
+
+    def test_remediation_list_is_tenant_scoped(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["title"], "Patch OpenSSL to 3.0.15")
+
+    def test_remediation_detail_from_other_tenant_returns_404(self):
+        response = self.client.get(
+            reverse("remediation-detail", args=[self.foreign_remediation.id])
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_analyst_can_create_remediation_and_records_audit(self):
+        response = self.client.post(
+            self.url,
+            {
+                "finding": str(self.finding.id),
+                "title": "Apply vendor hotfix",
+                "description": "Restart service after upgrade.",
+                "assigned_to": self.asset_owner.id,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["status"], Remediation.Status.OPEN)
+        self.assertEqual(response.data["created_by"], self.analyst.id)
+        event = AuditEvent.objects.get(
+            action="remediation.created",
+            object_id=response.data["id"],
+        )
+        self.assertEqual(event.metadata["finding_id"], str(self.finding.id))
+
+    def test_cannot_create_remediation_for_foreign_finding(self):
+        response = self.client.post(
+            self.url,
+            {
+                "finding": str(self.foreign_finding.id),
+                "title": "Cross-tenant attempt",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("finding", response.data)
+
+    def test_cannot_create_remediation_with_non_open_status(self):
+        response = self.client.post(
+            self.url,
+            {
+                "finding": str(self.finding.id),
+                "title": "Already closed",
+                "status": "resolved",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("status", response.data)
+
+    def test_auditor_and_asset_owner_cannot_create_remediation(self):
+        for user in (self.auditor, self.asset_owner):
+            self.client.force_authenticate(user)
+            response = self.client.post(
+                self.url,
+                {
+                    "finding": str(self.finding.id),
+                    "title": "Unauthorized create",
+                },
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_resolving_requires_resolution_note(self):
+        response = self.client.patch(
+            reverse("remediation-detail", args=[self.remediation.id]),
+            {"status": "resolved"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("resolution_note", response.data)
+
+    def test_resolving_with_note_and_reopening_succeeds(self):
+        url = reverse("remediation-detail", args=[self.remediation.id])
+        resolve_res = self.client.patch(
+            url,
+            {"status": "resolved", "resolution_note": "Package updated in prod."},
+            format="json",
+        )
+        self.assertEqual(resolve_res.status_code, status.HTTP_200_OK)
+        self.remediation.refresh_from_db()
+        self.assertEqual(self.remediation.status, Remediation.Status.RESOLVED)
+
+        reopen_res = self.client.patch(url, {"status": "open"}, format="json")
+        self.assertEqual(reopen_res.status_code, status.HTTP_200_OK)
+        self.remediation.refresh_from_db()
+        self.assertEqual(self.remediation.status, Remediation.Status.OPEN)
+
+        event = AuditEvent.objects.filter(action="remediation.updated").first()
+        self.assertIsNotNone(event)
+        self.assertIn("status", event.metadata["changed_fields"])
+
+    def test_invalid_status_transition_is_rejected(self):
+        self.remediation.status = Remediation.Status.ACCEPTED_RISK
+        self.remediation.resolution_note = "Compensating control applied."
+        self.remediation.save(update_fields=["status", "resolution_note"])
+
+        response = self.client.patch(
+            reverse("remediation-detail", args=[self.remediation.id]),
+            {"status": "in_progress"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("status", response.data)
+
+    def test_verified_status_is_not_supported_in_v1(self):
+        response = self.client.patch(
+            reverse("remediation-detail", args=[self.remediation.id]),
+            {"status": "verified"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("status", response.data)
+
+    def test_asset_owner_can_update_only_owned_asset_remediation(self):
+        unowned_remed = Remediation.objects.create(
+            tenant=self.tenant,
+            finding=self.unowned_finding,
+            title="Patch kernel",
+            created_by=self.analyst,
+        )
+        self.client.force_authenticate(self.asset_owner)
+
+        owned_res = self.client.patch(
+            reverse("remediation-detail", args=[self.remediation.id]),
+            {"status": "in_progress"},
+            format="json",
+        )
+        self.assertEqual(owned_res.status_code, status.HTTP_200_OK)
+
+        unowned_res = self.client.patch(
+            reverse("remediation-detail", args=[unowned_remed.id]),
+            {"status": "in_progress"},
+            format="json",
+        )
+        self.assertEqual(unowned_res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_assignee_must_be_active_tenant_member(self):
+        response = self.client.patch(
+            reverse("remediation-detail", args=[self.remediation.id]),
+            {"assigned_to": self.stranger.id},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("assigned_to", response.data)
+
+    def test_filters_and_invalid_filter_handling(self):
+        self.remediation.assigned_to = self.asset_owner
+        self.remediation.save(update_fields=["assigned_to"])
+
+        ok_res = self.client.get(
+            self.url,
+            {
+                "status": "open",
+                "finding": str(self.finding.id),
+                "assigned_to": self.asset_owner.id,
+            },
+        )
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_res.data["count"], 1)
+
+        bad_uuid = self.client.get(self.url, {"finding": "not-a-uuid"})
+        self.assertEqual(bad_uuid.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_user = self.client.get(self.url, {"assigned_to": "not-an-int"})
+        self.assertEqual(bad_user.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_delete_and_put_are_not_allowed(self):
+        url = reverse("remediation-detail", args=[self.remediation.id])
+        self.assertEqual(
+            self.client.delete(url).status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+        self.assertEqual(
+            self.client.put(url, {"title": "Replaced"}, format="json").status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+

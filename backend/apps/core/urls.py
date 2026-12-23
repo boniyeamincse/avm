@@ -5,6 +5,7 @@ from .views import (
 	AuditEventViewSet,
 	AuthorizationRequestViewSet,
 	FindingViewSet,
+	RemediationViewSet,
 	TenantMembershipViewSet,
 )
 
@@ -15,5 +16,6 @@ router.register("authorizations", AuthorizationRequestViewSet, basename="authori
 router.register("memberships", TenantMembershipViewSet, basename="membership")
 router.register("audit-events", AuditEventViewSet, basename="audit-event")
 router.register("findings", FindingViewSet, basename="finding")
+router.register("remediations", RemediationViewSet, basename="remediation")
 
 urlpatterns = router.urls

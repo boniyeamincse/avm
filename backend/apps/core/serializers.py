@@ -7,6 +7,7 @@ from .models import (
     AuthorizationEvent,
     AuthorizationRequest,
     Finding,
+    Remediation,
     TenantMembership,
 )
 
@@ -349,3 +350,117 @@ class FindingSerializer(serializers.ModelSerializer):
         if "resolution_note" in attrs:
             attrs["resolution_note"] = resolution_note.strip()
         return attrs
+
+
+class RemediationSerializer(serializers.ModelSerializer):
+    """Manual remediation record linked to a tenant finding.
+
+    Automated SLA calculation and verification status belong to V1.1.
+    """
+
+    finding = serializers.PrimaryKeyRelatedField(queryset=Finding.objects.all())
+    assigned_to = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        tenant = self.context.get("tenant")
+        if tenant is not None:
+            self.fields["finding"].queryset = Finding.objects.filter(tenant=tenant)
+        if self.instance is not None:
+            self.fields["finding"].read_only = True
+
+    class Meta:
+        model = Remediation
+        fields = [
+            "id",
+            "finding",
+            "title",
+            "description",
+            "status",
+            "assigned_to",
+            "due_date",
+            "resolution_note",
+            "created_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "created_by",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate_title(self, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("This field may not be blank.")
+        return value
+
+    def validate_assigned_to(self, assigned_to):
+        if assigned_to is None:
+            return assigned_to
+
+        tenant = self.context["tenant"]
+        has_membership = TenantMembership.objects.filter(
+            tenant=tenant,
+            user=assigned_to,
+            is_active=True,
+        ).exists()
+        if not has_membership:
+            raise serializers.ValidationError(
+                "The assignee must have an active membership in this tenant."
+            )
+        return assigned_to
+
+    def validate(self, attrs):
+        tenant = self.context["tenant"]
+
+        if self.instance is None:
+            finding = attrs.get("finding")
+            if finding is not None and finding.tenant_id != tenant.id:
+                raise serializers.ValidationError(
+                    {"finding": "Finding must belong to the selected tenant."}
+                )
+            initial_status = attrs.get("status", Remediation.Status.OPEN)
+            if initial_status != Remediation.Status.OPEN:
+                raise serializers.ValidationError(
+                    {"status": "New remediation tasks must start with status 'open'."}
+                )
+            if "resolution_note" in attrs:
+                attrs["resolution_note"] = attrs["resolution_note"].strip()
+            return attrs
+
+        new_status = attrs.get("status", self.instance.status)
+        resolution_note = attrs.get("resolution_note", self.instance.resolution_note)
+        status_changed = "status" in attrs and new_status != self.instance.status
+
+        if status_changed:
+            allowed = Remediation.ALLOWED_TRANSITIONS.get(self.instance.status, set())
+            if new_status not in allowed:
+                raise serializers.ValidationError(
+                    {
+                        "status": (
+                            f"Cannot move from '{self.instance.status}' "
+                            f"to '{new_status}'."
+                        )
+                    }
+                )
+            if new_status in Remediation.CLOSING_STATUSES and not resolution_note.strip():
+                raise serializers.ValidationError(
+                    {
+                        "resolution_note": (
+                            "A resolution note is required to mark a remediation "
+                            f"as '{new_status}'."
+                        )
+                    }
+                )
+
+        if "resolution_note" in attrs:
+            attrs["resolution_note"] = resolution_note.strip()
+        return attrs
+

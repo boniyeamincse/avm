@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from django.db import transaction
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -20,15 +22,21 @@ from .models import (
     AuthorizationEvent,
     AuthorizationRequest,
     Finding,
+    Remediation,
     TenantMembership,
 )
-from .permissions import AssetRolePermission, FindingRolePermission
+from .permissions import (
+    AssetRolePermission,
+    FindingRolePermission,
+    RemediationRolePermission,
+)
 from .serializers import (
     AssetSerializer,
     AuditEventSerializer,
     AuthorizationDecisionSerializer,
     AuthorizationRequestSerializer,
     FindingSerializer,
+    RemediationSerializer,
     TenantMembershipSerializer,
 )
 from .tenant_context import TenantContextMixin
@@ -455,7 +463,12 @@ class AuditEventViewSet(
     list=extend_schema(
         operation_id="findings_list",
         tags=["Findings"],
-        parameters=[TENANT_CONTEXT_PARAMETER],
+        parameters=[
+            TENANT_CONTEXT_PARAMETER,
+            OpenApiParameter("status", OpenApiTypes.STR, required=False),
+            OpenApiParameter("severity", OpenApiTypes.STR, required=False),
+            OpenApiParameter("asset", OpenApiTypes.UUID, required=False),
+        ],
     ),
     retrieve=extend_schema(
         operation_id="findings_retrieve",
@@ -499,7 +512,11 @@ class FindingViewSet(
             queryset = queryset.filter(source_severity=severity_filter)
         asset_filter = self.request.query_params.get("asset")
         if asset_filter:
-            queryset = queryset.filter(asset_id=asset_filter)
+            try:
+                asset_id = UUID(asset_filter)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({"asset": "Must be a valid UUID."}) from exc
+            queryset = queryset.filter(asset_id=asset_id)
         return queryset
 
     def perform_update(self, serializer):
@@ -528,3 +545,128 @@ class FindingViewSet(
                     "status": finding.status,
                 },
             )
+
+
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="remediations_list",
+        tags=["Remediations"],
+        parameters=[
+            TENANT_CONTEXT_PARAMETER,
+            OpenApiParameter("status", OpenApiTypes.STR, required=False),
+            OpenApiParameter("finding", OpenApiTypes.UUID, required=False),
+            OpenApiParameter("assigned_to", OpenApiTypes.INT, required=False),
+        ],
+    ),
+    create=extend_schema(
+        operation_id="remediations_create",
+        tags=["Remediations"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+    retrieve=extend_schema(
+        operation_id="remediations_retrieve",
+        tags=["Remediations"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    partial_update=extend_schema(
+        operation_id="remediations_partial_update",
+        tags=["Remediations"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+)
+class RemediationViewSet(
+    TenantContextMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Tenant-scoped manual remediation tracking linked to findings.
+
+    Automated SLA calculation and rescan verification are V1.1 scope and are
+    not exposed or implied by this API.
+    """
+
+    serializer_class = RemediationSerializer
+    permission_classes = [RemediationRolePermission]
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        queryset = Remediation.objects.filter(
+            tenant=self.get_tenant()
+        ).select_related("finding", "finding__asset", "assigned_to", "created_by")
+
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+
+        finding_filter = self.request.query_params.get("finding")
+        if finding_filter:
+            try:
+                finding_id = UUID(finding_filter)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({"finding": "Must be a valid UUID."}) from exc
+            queryset = queryset.filter(finding_id=finding_id)
+
+        assigned_filter = self.request.query_params.get("assigned_to")
+        if assigned_filter:
+            try:
+                assigned_id = int(assigned_filter)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({"assigned_to": "Must be a valid user ID."}) from exc
+            queryset = queryset.filter(assigned_to_id=assigned_id)
+
+        return queryset
+
+    def perform_create(self, serializer):
+        tenant = self.get_tenant()
+        if not RemediationRolePermission().can_create_in_tenant(self.request, tenant):
+            raise PermissionDenied("This role cannot create remediations.")
+        with transaction.atomic():
+            remediation = serializer.save(
+                tenant=tenant,
+                created_by=self.request.user,
+            )
+            record_audit_event(
+                tenant=tenant,
+                actor=self.request.user,
+                action="remediation.created",
+                object_type="remediation",
+                object_id=remediation.pk,
+                metadata={
+                    "finding_id": str(remediation.finding_id),
+                    "status": remediation.status,
+                },
+            )
+
+    def perform_update(self, serializer):
+        tenant = self.get_tenant()
+        with transaction.atomic():
+            instance = serializer.instance
+            previous = {
+                "title": instance.title,
+                "description": instance.description,
+                "status": instance.status,
+                "assigned_to_id": instance.assigned_to_id,
+                "due_date": instance.due_date,
+                "resolution_note": instance.resolution_note,
+            }
+            remediation = serializer.save()
+            changed_fields = [
+                field
+                for field, value in previous.items()
+                if value != getattr(remediation, field)
+            ]
+            record_audit_event(
+                tenant=tenant,
+                actor=self.request.user,
+                action="remediation.updated",
+                object_type="remediation",
+                object_id=remediation.pk,
+                metadata={
+                    "changed_fields": changed_fields,
+                    "status": remediation.status,
+                },
+            )
+

@@ -6,6 +6,8 @@ from .models import (
     AuditEvent,
     AuthorizationEvent,
     AuthorizationRequest,
+    Finding,
+    Remediation,
     Tenant,
     TenantMembership,
 )
@@ -140,6 +142,40 @@ class AuditEventAdmin(SuperuserOnlyAdmin):
     list_filter = ["tenant", "action", "object_type"]
     search_fields = ["object_id", "action", "actor__username"]
     readonly_fields = [field.name for field in AuditEvent._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Finding)
+class FindingAdmin(SuperuserOnlyAdmin):
+    list_display = ["title", "tenant", "asset", "source_severity", "status", "assigned_to"]
+    list_filter = ["tenant", "source_severity", "status"]
+    search_fields = ["title", "source_ref", "asset__name"]
+    readonly_fields = [field.name for field in Finding._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Remediation)
+class RemediationAdmin(SuperuserOnlyAdmin):
+    list_display = ["title", "tenant", "finding", "status", "assigned_to", "due_date"]
+    list_filter = ["tenant", "status"]
+    search_fields = ["title", "finding__title"]
+    readonly_fields = [field.name for field in Remediation._meta.fields]
 
     def has_add_permission(self, request):
         return False

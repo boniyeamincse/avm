@@ -354,3 +354,98 @@ class Finding(models.Model):
 
     def __str__(self) -> str:
         return f"{self.title} ({self.status})"
+
+
+class Remediation(models.Model):
+    """Manual remediation task linked to a finding.
+
+    Automated SLA calculation and rescan verification are V1.1 scope; there is
+    no "verified" status in V1.
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        IN_PROGRESS = "in_progress", "In progress"
+        RESOLVED = "resolved", "Resolved"
+        ACCEPTED_RISK = "accepted_risk", "Accepted risk"
+        EXCEPTION = "exception", "Exception"
+
+    ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+        Status.OPEN: {
+            Status.IN_PROGRESS,
+            Status.RESOLVED,
+            Status.ACCEPTED_RISK,
+            Status.EXCEPTION,
+        },
+        Status.IN_PROGRESS: {
+            Status.OPEN,
+            Status.RESOLVED,
+            Status.ACCEPTED_RISK,
+            Status.EXCEPTION,
+        },
+        Status.RESOLVED: {Status.OPEN, Status.IN_PROGRESS},
+        Status.ACCEPTED_RISK: {Status.OPEN},
+        Status.EXCEPTION: {Status.OPEN},
+    }
+
+    CLOSING_STATUSES = {
+        Status.RESOLVED,
+        Status.ACCEPTED_RISK,
+        Status.EXCEPTION,
+    }
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name="remediations",
+    )
+    finding = models.ForeignKey(
+        Finding,
+        on_delete=models.PROTECT,
+        related_name="remediations",
+    )
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_remediations",
+    )
+    due_date = models.DateField(null=True, blank=True)
+    resolution_note = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_remediations",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        indexes = [
+            models.Index(
+                fields=["tenant", "status"],
+                name="remediation_tenant_status_idx",
+            ),
+            models.Index(
+                fields=["tenant", "finding"],
+                name="remediation_tenant_finding_idx",
+            ),
+            models.Index(
+                fields=["tenant", "assigned_to"],
+                name="remed_tenant_assignee_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.status})"
+

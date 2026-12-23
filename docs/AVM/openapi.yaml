@@ -571,12 +571,25 @@ paths:
         description: Optional when the authenticated user has one active tenant membership;
           required when the user has multiple active memberships. Must name a tenant
           where the user has an active membership.
+      - in: query
+        name: asset
+        schema:
+          type: string
+          format: uuid
       - name: page
         required: false
         in: query
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: severity
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
       tags:
       - Findings
       security:
@@ -879,6 +892,184 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TenantMembership'
+          description: ''
+  /api/v1/remediations/:
+    get:
+      operationId: remediations_list
+      description: |-
+        Tenant-scoped manual remediation tracking linked to findings.
+
+        Automated SLA calculation and rescan verification are V1.1 scope and are
+        not exposed or implied by this API.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: query
+        name: assigned_to
+        schema:
+          type: integer
+      - in: query
+        name: finding
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - Remediations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRemediationList'
+          description: ''
+    post:
+      operationId: remediations_create
+      description: |-
+        Tenant-scoped manual remediation tracking linked to findings.
+
+        Automated SLA calculation and rescan verification are V1.1 scope and are
+        not exposed or implied by this API.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      tags:
+      - Remediations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemediationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RemediationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RemediationRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Remediation'
+          description: ''
+  /api/v1/remediations/{id}/:
+    get:
+      operationId: remediations_retrieve
+      description: |-
+        Tenant-scoped manual remediation tracking linked to findings.
+
+        Automated SLA calculation and rescan verification are V1.1 scope and are
+        not exposed or implied by this API.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this remediation.
+        required: true
+      tags:
+      - Remediations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Remediation'
+          description: ''
+    patch:
+      operationId: remediations_partial_update
+      description: |-
+        Tenant-scoped manual remediation tracking linked to findings.
+
+        Automated SLA calculation and rescan verification are V1.1 scope and are
+        not exposed or implied by this API.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this remediation.
+        required: true
+      tags:
+      - Remediations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRemediationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRemediationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRemediationRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Remediation'
           description: ''
 components:
   schemas:
@@ -1353,6 +1544,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Finding'
+    PaginatedRemediationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Remediation'
     PaginatedTenantMembershipList:
       type: object
       required:
@@ -1407,6 +1621,33 @@ components:
           nullable: true
         resolution_note:
           type: string
+    PatchedRemediationRequest:
+      type: object
+      description: |-
+        Manual remediation record linked to a tenant finding.
+
+        Automated SLA calculation and verification status belong to V1.1.
+      properties:
+        finding:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/RemediationStatusEnum'
+        assigned_to:
+          type: integer
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        resolution_note:
+          type: string
     PatchedTenantMembershipRequest:
       type: object
       properties:
@@ -1416,6 +1657,98 @@ components:
           $ref: '#/components/schemas/RoleEnum'
         is_active:
           type: boolean
+    Remediation:
+      type: object
+      description: |-
+        Manual remediation record linked to a tenant finding.
+
+        Automated SLA calculation and verification status belong to V1.1.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        finding:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/RemediationStatusEnum'
+        assigned_to:
+          type: integer
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        resolution_note:
+          type: string
+        created_by:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - finding
+      - id
+      - title
+      - updated_at
+    RemediationRequest:
+      type: object
+      description: |-
+        Manual remediation record linked to a tenant finding.
+
+        Automated SLA calculation and verification status belong to V1.1.
+      properties:
+        finding:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/RemediationStatusEnum'
+        assigned_to:
+          type: integer
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        resolution_note:
+          type: string
+      required:
+      - finding
+      - title
+    RemediationStatusEnum:
+      enum:
+      - open
+      - in_progress
+      - resolved
+      - accepted_risk
+      - exception
+      type: string
+      description: |-
+        * `open` - Open
+        * `in_progress` - In progress
+        * `resolved` - Resolved
+        * `accepted_risk` - Accepted risk
+        * `exception` - Exception
     RoleEnum:
       enum:
       - admin
