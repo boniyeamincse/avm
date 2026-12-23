@@ -1,0 +1,101 @@
+# AVM Development Task Board and AI Work Log
+
+> **Purpose:** Give developers and AI coding agents one source of truth for implementation status, next steps, decisions, and who performed each work session.
+>
+> **Last updated:** 2026-12-23  
+> **Board owner:** Project maintainer (TBD)
+
+## How every developer/AI should use this file
+
+1. Read this file, the root [README](README.md), and the relevant product/API documents before changing code.
+2. Work on one task ID at a time. Update its status and acceptance criteria in this file as work progresses.
+3. Append one entry to the work log for every meaningful AI/developer session. Record the AI/tool and model only when known; otherwise write `not captured` rather than guessing.
+4. Mark a task `DONE` only after its acceptance criteria and relevant tests pass. Include test evidence and the commit hash.
+5. If blocked by a product/security decision, mark `BLOCKED`, name the decision, and do not invent an approval.
+6. Never log passwords, tokens, private keys, customer data, real target lists, or sensitive vulnerability evidence.
+7. Keep API/docs and implementation status synchronized. A planned endpoint is not implemented until code and tests prove it.
+
+## Status definitions
+
+| Status | Meaning |
+|:---|:---|
+| `DONE` | Implemented, reviewed, relevant checks passed, and commit recorded. |
+| `IN_PROGRESS` | Work has started; acceptance is not yet complete. |
+| `NEXT` | Highest-priority task ready to start. Keep one task at this status. |
+| `PLANNED` | Approved direction, but not started or sequenced next. |
+| `BLOCKED` | Cannot proceed safely until a named decision/dependency is resolved. |
+
+## Current board
+
+| ID | Task | Priority | Status | Acceptance / dependency |
+|:---|:---|:---:|:---|:---|
+| DEV-001 | Product documentation baseline and API proposal | P0 | `DONE` | Product/V1 documentation exists; API proposal distinguishes source routes from inferred candidates; links validated. Commit `b8b72d9`. |
+| DEV-002 | Django backend foundation and tenant-scoped asset API | P0 | `DONE` | Tenant membership and roles; asset list/create/detail/update; tenant isolation; validation; migrations; 8 tests pass. Commit `9db0d22`. |
+| DEV-003 | Enable configured API request throttles | P1 | `DONE` | Anonymous/user throttle classes enabled; Django checks and 8 tests pass. Commit `03e017c`. |
+| DEV-004 | Authorization/scope records and approve/revoke workflow | P0 | `NEXT` | Tenant-bound evidence, explicit scope/exclusions, validity, approval/revocation, separation-of-duty decision, audit trail, negative tests. No scan execution until this passes. |
+| DEV-005 | Audit events and tenant membership API | P0 | `PLANNED` | Append-only security events; tenant-safe membership read/create/update; role checks; audit and cross-tenant tests. |
+| DEV-006 | Select and integrate production identity provider (OIDC) | P0 | `BLOCKED` | Product owner must select provider and deployment/redirect/session policy. Current API uses Django sessions only; do not claim OIDC support. |
+| DEV-007 | Frontend foundation and asset inventory screens | P1 | `PLANNED` | Select/confirm frontend stack; authenticated tenant context; asset list/create/detail/update; loading/empty/error/permission states; UI tests. |
+| DEV-008 | Versioned OpenAPI contract for implemented APIs | P1 | `PLANNED` | Generate/maintain contract from actual serializers/routes; validate in CI; document only tested behavior. |
+| DEV-009 | Safe scan-job orchestration and lab-only adapter | P0 | `BLOCKED` | Requires DEV-004, explicit lab authorization, scanner/tool/license selection, threat review, worker isolation and egress/resource controls. Never scan an unapproved target. |
+| DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `PLANNED` | Keep separate from V1 source severity; version feeds/policies; show rationale; test remediation verification and exceptions. |
+
+## Decision log
+
+| ID | Decision / open question | State | Owner / next action |
+|:---|:---|:---|:---|
+| DEC-001 | Django REST Framework and PostgreSQL are the initial backend direction. | Proposed; code currently uses Django REST Framework and supports PostgreSQL configuration. | Revisit if implementation or deployment evidence requires a change. |
+| DEC-002 | Initial API authentication uses Django sessions; production OIDC provider is not selected. | Open | Product/engineering to choose provider and integration model before production authentication work. |
+| DEC-003 | Active scanning is prohibited until authorization, scope enforcement, worker isolation, and lab approval are implemented. | Required safety gate | Security owner to approve DEV-004 and DEV-009 acceptance. |
+| DEC-004 | Frontend stack remains a proposal from the idea (React/TypeScript/Next.js). | Open | Confirm before DEV-007 starts. |
+
+## Work log
+
+Append newest entries at the bottom. Keep each entry concise and link the relevant task IDs/commit.
+
+### Log entry template
+
+```text
+### YYYY-MM-DD — <short work summary>
+- Task IDs: DEV-xxx
+- Contributor: <human name or AI assistant/tool>
+- AI model: <exact model if known; otherwise “not captured”>
+- Changes: <what changed>
+- Files/areas: <workspace-relative paths>
+- Validation: <tests/checks and result>
+- Commit: <hash or “not committed”>
+- Decisions/blockers: <decision ID, blocker, or “none”>
+```
+
+### 2026-12-23 — Product docs and API proposal
+
+- **Task IDs:** DEV-001
+- **Contributor:** GitHub Copilot (VS Code coding agent)
+- **AI model:** GPT-6 Luna
+- **Changes:** Created the product baseline, V1 planning set, API proposal, and delivery handoff documents; reviewed scope consistency and synchronized V1/V1.1 boundaries.
+- **Files/areas:** `docs/AVM/`, `docs/idea.md`
+- **Validation:** 24 AVM Markdown files; no broken local links; architecture filename validation passed.
+- **Commit:** `b8b72d9`
+- **Decisions/blockers:** Market sizing, pricing, OIDC provider, release dates, and production requirements remain open.
+
+### 2026-12-23 — Tenant-scoped asset API foundation
+
+- **Task IDs:** DEV-002
+- **Contributor:** GitHub Copilot (VS Code coding agent)
+- **AI model:** GPT-6 Luna
+- **Changes:** Added Django/DRF project setup, tenant and membership models, role-protected asset API, validation, PostgreSQL environment configuration, migrations, and tenant-isolation tests. No scanner execution or OIDC integration was added.
+- **Files/areas:** `.gitignore`, `README.md`, `requirements.txt`, `backend/`
+- **Validation:** Django system check passed; 8 tests passed; migration drift check passed; workspace diagnostics clear.
+- **Commit:** `9db0d22`
+- **Decisions/blockers:** Session authentication is initial-only; production OIDC selection remains blocked under DEC-002.
+
+### 2026-12-23 — API throttling
+
+- **Task IDs:** DEV-003
+- **Contributor:** GitHub Copilot (VS Code coding agent)
+- **AI model:** GPT-6 Luna
+- **Changes:** Activated configured DRF anonymous and authenticated-user throttles and synchronized the API draft with implemented asset routes.
+- **Files/areas:** `backend/config/settings.py`, `docs/AVM/API.md`
+- **Validation:** Django system check passed; 8 tests passed; migration drift check passed; API documentation links validated.
+- **Commit:** `03e017c` (throttle change); API doc tracked in `b8b72d9`.
+- **Decisions/blockers:** Tune limits with workload evidence before production.

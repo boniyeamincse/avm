@@ -2,6 +2,8 @@
 
 Initial code implementation is starting from the V1 planning documents in [docs/AVM](docs/AVM/README.md).
 
+See [DEV_TASKS.md](DEV_TASKS.md) for implementation status, next tasks, open decisions, and the AI/developer work log. Update it after each development session.
+
 ## Current implementation step
 
 **Step 1 — Backend foundation:** Django REST Framework, tenant memberships, and tenant-scoped asset inventory. Scanner execution, OIDC integration, authorization approval, and frontend are not implemented yet.
