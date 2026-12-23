@@ -33,10 +33,10 @@
 | DEV-002 | Django backend foundation and tenant-scoped asset API | P0 | `DONE` | Tenant membership and roles; asset list/create/detail/update; tenant isolation; validation; migrations; 8 tests pass. Commit `9db0d22`. |
 | DEV-003 | Enable configured API request throttles | P1 | `DONE` | Anonymous/user throttle classes enabled; Django checks and 8 tests pass. Commit `03e017c`. |
 | DEV-004 | Authorization/scope records and approve/revoke workflow | P0 | `DONE` | Tenant-bound evidence, explicit scope/exclusions, validity, approve/reject/revoke, no self-approval, append-only transition events, and tenant/role/transition tests. No scan execution was added. 18 backend tests pass. Commit `3fec93c`. |
-| DEV-005 | Platform audit events and tenant membership API | P0 | `NEXT` | Append-only security events beyond authorization transitions; tenant-safe membership read/create/update; role checks; audit and cross-tenant tests. |
+| DEV-005 | Audit events and tenant membership API | P0 | `DONE` | Tenant-admin membership read/create/update; last-active-admin protection; tenant-scoped read-only audit API; audit records for asset, membership, and authorization mutations; 26 backend tests pass. Commit `b82d5d0`. |
 | DEV-006 | Select and integrate production identity provider (OIDC) | P0 | `BLOCKED` | Product owner must select provider and deployment/redirect/session policy. Current API uses Django sessions only; do not claim OIDC support. |
 | DEV-007 | Frontend foundation and asset inventory screens | P1 | `PLANNED` | Select/confirm frontend stack; authenticated tenant context; asset list/create/detail/update; loading/empty/error/permission states; UI tests. |
-| DEV-008 | Versioned OpenAPI contract for implemented APIs | P1 | `PLANNED` | Generate/maintain contract from actual serializers/routes; validate in CI; document only tested behavior. |
+| DEV-008 | Versioned OpenAPI contract for implemented APIs | P1 | `NEXT` | Generate/maintain contract from actual serializers/routes; validate in CI; document only tested behavior. |
 | DEV-009 | Safe scan-job orchestration and lab-only adapter | P0 | `BLOCKED` | Requires DEV-004, explicit lab authorization, scanner/tool/license selection, threat review, worker isolation and egress/resource controls. Never scan an unapproved target. |
 | DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `PLANNED` | Keep separate from V1 source severity; version feeds/policies; show rationale; test remediation verification and exceptions. |
 
@@ -49,6 +49,7 @@
 | DEC-003 | Active scanning is prohibited until authorization/scope enforcement, worker isolation, explicit lab approval, and scanner/tool review are complete. | Required safety gate | Security owner to approve DEV-009 acceptance before any scan execution. |
 | DEC-004 | Frontend stack remains a proposal from the idea (React/TypeScript/Next.js). | Open | Confirm before DEV-007 starts. |
 | DEC-005 | Requesters cannot approve their own authorization; only tenant admins can approve/reject; requester or tenant admin can revoke an approval. | Implemented as the V1 default; product/security owner should confirm before pilot. | Review role separation policy before external deployment. |
+| DEC-006 | The tenant must retain at least one active administrator; membership deletion is disabled; only superusers can provision initial tenants/memberships in Django admin. | Enforced by the membership API/admin boundary. | Review before production onboarding and document break-glass ownership. |
 
 ## Work log
 
@@ -111,3 +112,14 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** Django system check passed; 18 tests passed; migration drift check passed; workspace diagnostics clear.
 - **Commit:** `3fec93c`
 - **Decisions/blockers:** DEC-005 is the implemented default and requires product/security review before pilot. Scanner work remains blocked by DEC-003/DEV-009.
+
+### 2026-12-23 — Tenant membership administration and platform audit
+
+- **Task IDs:** DEV-005
+- **Contributor:** GitHub Copilot (VS Code coding agent)
+- **AI model:** GPT-6 Luna
+- **Changes:** Added tenant-admin membership list/create/update, last-active-admin protection, tenant-scoped read-only audit list/detail for admins and auditors, transactional audit records for asset/membership/authorization mutations, and superuser-only provisioning/read-only admin safeguards.
+- **Files/areas:** `backend/apps/core/`, `docs/AVM/API.md`, `README.md`
+- **Validation:** Django system check passed; 26 tests passed; migration drift check passed; workspace diagnostics clear; 27 Markdown links checked with no broken links.
+- **Commit:** `b82d5d0`
+- **Decisions/blockers:** DEC-006 requires operational review; audit metadata intentionally avoids raw scope/evidence contents. Scanner remains blocked under DEC-003.

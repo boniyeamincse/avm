@@ -1,9 +1,9 @@
 # Ariba Vulnerability Manager — API Design Draft
 
-> **Purpose:** Record the API surface proposed in the project idea and the contract decisions required before implementation.
+> **Purpose:** Record implemented API behavior, API proposals from the project idea, and contract decisions still required.
 >
-> **Status:** Proposal only — not an implemented or approved API contract.  
-> **Version:** Draft 0.1  
+> **Status:** Partial implementation reference; remaining routes are proposals.
+> **Version:** Draft 0.2
 > **Last updated:** 2026-12-23
 
 ## 1. Evidence and scope
@@ -154,12 +154,12 @@ Membership/audit errors: invalid user/role, duplicate membership, or last-admin 
 
 The following requirements come from planning documents. Tenant membership, asset, authorization, and audit enforcement are implemented for the documented routes; scan, finding, remediation, reporting, and integration APIs do not exist yet.
 
-- Derive tenant context from authenticated membership; do not trust a tenant ID supplied by the caller as authorization.
+- Derive tenant context from authenticated membership; do not trust a tenant ID supplied by the caller as authorization. This is implemented for current asset, authorization, membership, and audit routes.
 - Authorize every object read/write and every list/export operation within the tenant boundary.
 - Creating or starting an assessment must require valid authorization, explicit approved scope, exclusions, and an allowed profile. The server and worker must enforce this independently.
 - Validate all inputs with typed schemas. Never turn request values into shell command strings or unrestricted scanner options.
 - Keep source observation, confidence, severity, optional vulnerability match, finding status, and remediation status as distinct data.
-- Record security-relevant actions in an audit trail without logging credentials or sensitive evidence.
+- Record successful security-relevant mutations in an audit trail without logging credentials or raw sensitive evidence. Central logging for denied requests is not implemented yet.
 - Apply idempotency and bounded retry behavior to asynchronous job creation/dispatch; expose job and run states without claiming completion prematurely.
 
 The source list does not define scan-profile, scan-run, finding, or remediation object operations. Section 6 records candidate paths inferred from V1 journeys; owners, resource semantics, and final paths still require approval.
@@ -169,7 +169,7 @@ The source list does not define scan-profile, scan-run, finding, or remediation 
 | Contract area | Decision needed |
 |:---|:---|
 | Authentication | Session authentication is implemented for the initial backend. Select the production OIDC provider and define session/token lifecycle and federation behavior. |
-| Authorization | Role/permission names, separation of duties, object access rules, error behavior for cross-tenant IDs |
+| Authorization | Current roles are `admin`, `analyst`, `asset_owner`, and `auditor`; production OIDC mapping, separation-of-duty approval, and role policies for future scanner/finding/remediation endpoints remain open |
 | Request/response | Required/optional fields, nullability, validation limits, canonical envelopes, timestamps and identifier formats |
 | HTTP behavior | Success and error status codes, content types, retry guidance, conflict semantics, cancellation acknowledgement |
 | Lists | Pagination model, stable ordering, filter grammar, maximum page size, total-count behavior |
@@ -223,7 +223,7 @@ These release assignments align with the [product release plan](6、Ariba Vulner
 
 ---
 
-**Document version:** 0.1  
+**Document version:** 0.2
 **Created:** 2026-12-23  
 **Last updated:** 2026-12-23  
 **Status:** Partial implementation reference; remaining contract and routes pending
