@@ -221,7 +221,7 @@ class AuthorizationDecisionSerializer(serializers.Serializer):
 
 class TenantMembershipSerializer(serializers.ModelSerializer):
     user = serializers.PrimaryKeyRelatedField(queryset=User.objects.all())
-    username = serializers.ReadOnlyField(source="user.get_username")
+    username = serializers.CharField(source="user.get_username", read_only=True)
 
     class Meta:
         model = TenantMembership

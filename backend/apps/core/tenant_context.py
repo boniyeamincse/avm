@@ -38,6 +38,8 @@ class TenantContextMixin:
         )
 
     def get_tenant(self):
+        if getattr(self, "swagger_fake_view", False):
+            return None
         return self.get_membership().tenant
 
     def get_serializer_context(self):

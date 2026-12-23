@@ -32,7 +32,8 @@ The source idea remains in [docs/idea.md](../idea.md). This folder turns that id
 
 ## API contract draft
 
-- [API design draft](API.md) — 11 routes from the idea plus clearly labeled V1 operation candidates; contract and implementation remain unapproved.
+- [API implementation notes and remaining candidates](API.md)
+- [Generated OpenAPI contract](openapi.yaml) — tracks implemented API routes; proposals that are not implemented are excluded.
 
 ## Delivery support
 

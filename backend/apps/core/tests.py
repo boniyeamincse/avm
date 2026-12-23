@@ -580,3 +580,39 @@ class MembershipAndAuditApiTests(APITestCase):
         self.assertEqual(delete_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         event.refresh_from_db()
         self.assertEqual(event.action, "test.action")
+
+
+class OpenApiSchemaTests(APITestCase):
+    def setUp(self):
+        self.staff_user = User.objects.create_user(
+            username="schema-admin",
+            is_staff=True,
+        )
+        self.client.force_authenticate(self.staff_user)
+
+    def test_schema_is_versioned_and_lists_only_implemented_v1_routes(self):
+        response = self.client.get(reverse("schema"), {"format": "json"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        schema = response.json()
+        self.assertEqual(schema["openapi"], "3.0.3")
+        self.assertEqual(schema["info"]["version"], "1.0.0")
+
+        paths = set(schema["paths"])
+        self.assertTrue(any(path.endswith("/assets/") for path in paths))
+        self.assertTrue(any(path.endswith("/authorizations/") for path in paths))
+        self.assertTrue(any(path.endswith("/memberships/") for path in paths))
+        self.assertTrue(any(path.endswith("/audit-events/") for path in paths))
+        for action in ("approve", "reject", "revoke"):
+            action_path = next(path for path in paths if f"/{action}/" in path)
+            self.assertEqual(
+                schema["paths"][action_path]["post"]["operationId"],
+                f"authorizations_{action}",
+            )
+        self.assertFalse(any("/scans" in path for path in paths))
+        self.assertIn("cookieAuth", schema["components"]["securitySchemes"])
+
+        asset_create = schema["paths"]["/api/v1/assets/"]["post"]
+        parameter_names = {parameter["name"] for parameter in asset_create["parameters"]}
+        self.assertIn("X-Tenant-ID", parameter_names)
+        self.assertIn("X-CSRFToken", parameter_names)

@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "drf_spectacular",
     "apps.core.apps.CoreConfig",
 ]
 
@@ -142,6 +143,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
@@ -151,6 +153,21 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "user": "120/minute",
         "anon": "20/minute",
+    },
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Ariba Vulnerability Manager API",
+    "DESCRIPTION": (
+        "Versioned API contract for the currently implemented AVM backend. "
+        "Scanner execution and OIDC authentication are not exposed by this release."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SCHEMA_PATH_PREFIX": r"/api/v1",
+    "ENUM_NAME_OVERRIDES": {
+        "AuthorizationStatusEnum": "apps.core.models.AuthorizationStatusChoices",
     },
 }
 

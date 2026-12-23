@@ -1,0 +1,1235 @@
+openapi: 3.0.3
+info:
+  title: Ariba Vulnerability Manager API
+  version: 1.0.0
+  description: Versioned API contract for the currently implemented AVM backend. Scanner
+    execution and OIDC authentication are not exposed by this release.
+paths:
+  /api/v1/assets/:
+    get:
+      operationId: assets_list
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - Assets
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAssetList'
+          description: ''
+    post:
+      operationId: assets_create
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      tags:
+      - Assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+  /api/v1/assets/{id}/:
+    get:
+      operationId: assets_retrieve
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset.
+        required: true
+      tags:
+      - Assets
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+    put:
+      operationId: assets_update
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset.
+        required: true
+      tags:
+      - Assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+    patch:
+      operationId: assets_partial_update
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset.
+        required: true
+      tags:
+      - Assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+  /api/v1/audit-events/:
+    get:
+      operationId: audit_events_list
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: query
+        name: action
+        schema:
+          type: string
+      - in: query
+        name: object_id
+        schema:
+          type: string
+      - in: query
+        name: object_type
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - Audit events
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditEventList'
+          description: ''
+  /api/v1/audit-events/{id}/:
+    get:
+      operationId: audit_events_retrieve
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this audit event.
+        required: true
+      tags:
+      - Audit events
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEvent'
+          description: ''
+  /api/v1/authorizations/:
+    get:
+      operationId: authorizations_list
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - Authorizations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuthorizationRequestList'
+          description: ''
+    post:
+      operationId: authorizations_create
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      tags:
+      - Authorizations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthorizationRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizationRequest'
+          description: ''
+  /api/v1/authorizations/{id}/:
+    get:
+      operationId: authorizations_retrieve
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this authorization request.
+        required: true
+      tags:
+      - Authorizations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizationRequest'
+          description: ''
+  /api/v1/authorizations/{id}/approve/:
+    post:
+      operationId: authorizations_approve
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this authorization request.
+        required: true
+      tags:
+      - Authorizations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizationRequest'
+          description: ''
+        '400':
+          description: Invalid state or expired authorization request.
+        '403':
+          description: Tenant administrator permission required.
+        '404':
+          description: Authorization request not found in this tenant.
+  /api/v1/authorizations/{id}/reject/:
+    post:
+      operationId: authorizations_reject
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this authorization request.
+        required: true
+      tags:
+      - Authorizations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizationRequest'
+          description: ''
+        '400':
+          description: Invalid transition or rejection reason.
+        '403':
+          description: Tenant administrator permission required.
+        '404':
+          description: Authorization request not found in this tenant.
+  /api/v1/authorizations/{id}/revoke/:
+    post:
+      operationId: authorizations_revoke
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this authorization request.
+        required: true
+      tags:
+      - Authorizations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthorizationDecisionRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizationRequest'
+          description: ''
+        '400':
+          description: Invalid transition or revocation reason.
+        '403':
+          description: Requester or tenant administrator permission required.
+        '404':
+          description: Authorization request not found in this tenant.
+  /api/v1/memberships/:
+    get:
+      operationId: memberships_list
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - Tenant memberships
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTenantMembershipList'
+          description: ''
+    post:
+      operationId: memberships_create
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      tags:
+      - Tenant memberships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantMembershipRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TenantMembershipRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TenantMembershipRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantMembership'
+          description: ''
+  /api/v1/memberships/{id}/:
+    get:
+      operationId: memberships_retrieve
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this tenant membership.
+        required: true
+      tags:
+      - Tenant memberships
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantMembership'
+          description: ''
+    put:
+      operationId: memberships_update
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this tenant membership.
+        required: true
+      tags:
+      - Tenant memberships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantMembershipRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TenantMembershipRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TenantMembershipRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantMembership'
+          description: ''
+    patch:
+      operationId: memberships_partial_update
+      description: Resolve tenant context only from active membership of the authenticated
+        user.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this tenant membership.
+        required: true
+      tags:
+      - Tenant memberships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantMembershipRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantMembershipRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantMembershipRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantMembership'
+          description: ''
+components:
+  schemas:
+    Asset:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 160
+        identifier:
+          type: string
+          maxLength: 512
+        asset_type:
+          $ref: '#/components/schemas/AssetTypeEnum'
+        criticality:
+          $ref: '#/components/schemas/CriticalityEnum'
+        owner:
+          type: integer
+          nullable: true
+        source:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - asset_type
+      - created_at
+      - id
+      - identifier
+      - name
+      - source
+      - updated_at
+    AssetRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        identifier:
+          type: string
+          minLength: 1
+          maxLength: 512
+        asset_type:
+          $ref: '#/components/schemas/AssetTypeEnum'
+        criticality:
+          $ref: '#/components/schemas/CriticalityEnum'
+        owner:
+          type: integer
+          nullable: true
+        is_active:
+          type: boolean
+      required:
+      - asset_type
+      - identifier
+      - name
+    AssetTypeEnum:
+      enum:
+      - server
+      - web_application
+      - cloud_resource
+      - container_image
+      - other
+      type: string
+      description: |-
+        * `server` - Server
+        * `web_application` - Web application
+        * `cloud_resource` - Cloud resource
+        * `container_image` - Container image
+        * `other` - Other
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        actor_id:
+          type: integer
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        object_type:
+          type: string
+          readOnly: true
+        object_id:
+          type: string
+          readOnly: true
+        metadata:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor_id
+      - created_at
+      - id
+      - metadata
+      - object_id
+      - object_type
+    AuthorizationDecisionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+    AuthorizationEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        actor_id:
+          type: integer
+          readOnly: true
+        event_type:
+          allOf:
+          - $ref: '#/components/schemas/EventTypeEnum'
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          allOf:
+          - $ref: '#/components/schemas/AuthorizationStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor_id
+      - created_at
+      - event_type
+      - from_status
+      - id
+      - reason
+      - to_status
+    AuthorizationRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          maxLength: 1000
+        evidence_reference:
+          type: string
+          maxLength: 512
+        scope_targets: {}
+        excluded_targets: {}
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AuthorizationStatusEnum'
+          readOnly: true
+        is_currently_valid:
+          type: boolean
+          readOnly: true
+        requested_by:
+          type: integer
+          readOnly: true
+        reviewed_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        revoked_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorizationEvent'
+          readOnly: true
+      required:
+      - asset
+      - created_at
+      - events
+      - evidence_reference
+      - id
+      - is_currently_valid
+      - purpose
+      - requested_by
+      - reviewed_at
+      - reviewed_by
+      - revoked_at
+      - revoked_by
+      - status
+      - updated_at
+      - valid_from
+      - valid_until
+    AuthorizationRequestRequest:
+      type: object
+      properties:
+        asset:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        evidence_reference:
+          type: string
+          minLength: 1
+          maxLength: 512
+        scope_targets: {}
+        excluded_targets: {}
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+      required:
+      - asset
+      - evidence_reference
+      - purpose
+      - valid_from
+      - valid_until
+    AuthorizationStatusEnum:
+      enum:
+      - pending
+      - approved
+      - rejected
+      - revoked
+      type: string
+      description: |-
+        * `pending` - Pending review
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `revoked` - Revoked
+    CriticalityEnum:
+      enum:
+      - low
+      - medium
+      - high
+      - critical
+      type: string
+      description: |-
+        * `low` - Low
+        * `medium` - Medium
+        * `high` - High
+        * `critical` - Critical
+    EventTypeEnum:
+      enum:
+      - requested
+      - approved
+      - rejected
+      - revoked
+      type: string
+      description: |-
+        * `requested` - Requested
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `revoked` - Revoked
+    PaginatedAssetList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Asset'
+    PaginatedAuditEventList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+    PaginatedAuthorizationRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorizationRequest'
+    PaginatedTenantMembershipList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantMembership'
+    PatchedAssetRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        identifier:
+          type: string
+          minLength: 1
+          maxLength: 512
+        asset_type:
+          $ref: '#/components/schemas/AssetTypeEnum'
+        criticality:
+          $ref: '#/components/schemas/CriticalityEnum'
+        owner:
+          type: integer
+          nullable: true
+        is_active:
+          type: boolean
+    PatchedTenantMembershipRequest:
+      type: object
+      properties:
+        user:
+          type: integer
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        is_active:
+          type: boolean
+    RoleEnum:
+      enum:
+      - admin
+      - analyst
+      - asset_owner
+      - auditor
+      type: string
+      description: |-
+        * `admin` - Tenant administrator
+        * `analyst` - Security analyst
+        * `asset_owner` - Asset owner
+        * `auditor` - Read-only auditor
+    TenantMembership:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user:
+          type: integer
+        username:
+          type: string
+          readOnly: true
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - role
+      - user
+      - username
+    TenantMembershipRequest:
+      type: object
+      properties:
+        user:
+          type: integer
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        is_active:
+          type: boolean
+      required:
+      - role
+      - user
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid

@@ -4,6 +4,13 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    OpenApiTypes,
+    extend_schema,
+    extend_schema_view,
+)
 
 from .audit import record_audit_event
 from .authorization_service import transition_authorization
@@ -25,6 +32,53 @@ from .serializers import (
 from .tenant_context import TenantContextMixin
 
 
+TENANT_CONTEXT_PARAMETER = OpenApiParameter(
+    name="X-Tenant-ID",
+    type=OpenApiTypes.UUID,
+    location=OpenApiParameter.HEADER,
+    required=False,
+    description=(
+        "Optional when the authenticated user has one active tenant membership; "
+        "required when the user has multiple active memberships. Must name a tenant "
+        "where the user has an active membership."
+    ),
+)
+CSRF_TOKEN_PARAMETER = OpenApiParameter(
+    name="X-CSRFToken",
+    type=OpenApiTypes.STR,
+    location=OpenApiParameter.HEADER,
+    required=True,
+    description="Required for unsafe requests authenticated with a Django session.",
+)
+
+
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="assets_list",
+        tags=["Assets"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    create=extend_schema(
+        operation_id="assets_create",
+        tags=["Assets"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+    retrieve=extend_schema(
+        operation_id="assets_retrieve",
+        tags=["Assets"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    update=extend_schema(
+        operation_id="assets_update",
+        tags=["Assets"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+    partial_update=extend_schema(
+        operation_id="assets_partial_update",
+        tags=["Assets"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+)
 class AssetViewSet(TenantContextMixin, viewsets.ModelViewSet):
     serializer_class = AssetSerializer
     permission_classes = [AssetRolePermission]
@@ -78,6 +132,23 @@ class AssetViewSet(TenantContextMixin, viewsets.ModelViewSet):
             )
 
 
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="authorizations_list",
+        tags=["Authorizations"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    create=extend_schema(
+        operation_id="authorizations_create",
+        tags=["Authorizations"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+    retrieve=extend_schema(
+        operation_id="authorizations_retrieve",
+        tags=["Authorizations"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+)
 class AuthorizationRequestViewSet(
     TenantContextMixin,
     mixins.ListModelMixin,
@@ -149,18 +220,54 @@ class AuthorizationRequestViewSet(
         )
         return Response(self.get_serializer(updated).data, status=status.HTTP_200_OK)
 
+    @extend_schema(
+        operation_id="authorizations_approve",
+        tags=["Authorizations"],
+        request=AuthorizationDecisionSerializer,
+        responses={
+            200: AuthorizationRequestSerializer,
+            400: OpenApiResponse(description="Invalid state or expired authorization request."),
+            403: OpenApiResponse(description="Tenant administrator permission required."),
+            404: OpenApiResponse(description="Authorization request not found in this tenant."),
+        },
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    )
     @action(detail=True, methods=["post"])
     def approve(self, request, *args, **kwargs):
         self._require_admin()
         reason = self._decision_reason()
         return self._transition(self.get_object(), action_name="approve", reason=reason)
 
+    @extend_schema(
+        operation_id="authorizations_reject",
+        tags=["Authorizations"],
+        request=AuthorizationDecisionSerializer,
+        responses={
+            200: AuthorizationRequestSerializer,
+            400: OpenApiResponse(description="Invalid transition or rejection reason."),
+            403: OpenApiResponse(description="Tenant administrator permission required."),
+            404: OpenApiResponse(description="Authorization request not found in this tenant."),
+        },
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    )
     @action(detail=True, methods=["post"])
     def reject(self, request, *args, **kwargs):
         self._require_admin()
         reason = self._decision_reason()
         return self._transition(self.get_object(), action_name="reject", reason=reason)
 
+    @extend_schema(
+        operation_id="authorizations_revoke",
+        tags=["Authorizations"],
+        request=AuthorizationDecisionSerializer,
+        responses={
+            200: AuthorizationRequestSerializer,
+            400: OpenApiResponse(description="Invalid transition or revocation reason."),
+            403: OpenApiResponse(description="Requester or tenant administrator permission required."),
+            404: OpenApiResponse(description="Authorization request not found in this tenant."),
+        },
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    )
     @action(detail=True, methods=["post"])
     def revoke(self, request, *args, **kwargs):
         authorization = self.get_object()
@@ -175,6 +282,33 @@ class AuthorizationRequestViewSet(
         return self._transition(authorization, action_name="revoke", reason=reason)
 
 
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="memberships_list",
+        tags=["Tenant memberships"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    create=extend_schema(
+        operation_id="memberships_create",
+        tags=["Tenant memberships"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+    retrieve=extend_schema(
+        operation_id="memberships_retrieve",
+        tags=["Tenant memberships"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    update=extend_schema(
+        operation_id="memberships_update",
+        tags=["Tenant memberships"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+    partial_update=extend_schema(
+        operation_id="memberships_partial_update",
+        tags=["Tenant memberships"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+)
 class TenantMembershipViewSet(
     TenantContextMixin,
     mixins.ListModelMixin,
@@ -194,6 +328,8 @@ class TenantMembershipViewSet(
         return membership
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return TenantMembership.objects.none()
         membership = self._require_tenant_admin()
         return TenantMembership.objects.filter(tenant=membership.tenant).select_related("user")
 
@@ -269,6 +405,23 @@ class TenantMembershipViewSet(
             )
 
 
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="audit_events_list",
+        tags=["Audit events"],
+        parameters=[
+            TENANT_CONTEXT_PARAMETER,
+            OpenApiParameter("action", OpenApiTypes.STR, required=False),
+            OpenApiParameter("object_type", OpenApiTypes.STR, required=False),
+            OpenApiParameter("object_id", OpenApiTypes.STR, required=False),
+        ],
+    ),
+    retrieve=extend_schema(
+        operation_id="audit_events_retrieve",
+        tags=["Audit events"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+)
 class AuditEventViewSet(
     TenantContextMixin,
     mixins.ListModelMixin,
@@ -280,6 +433,8 @@ class AuditEventViewSet(
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return AuditEvent.objects.none()
         membership = self.get_membership()
         if membership.role not in {
             TenantMembership.Role.ADMIN,

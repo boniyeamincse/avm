@@ -1,16 +1,18 @@
 # Ariba Vulnerability Manager — API Design Draft
 
-> **Purpose:** Record implemented API behavior, API proposals from the project idea, and contract decisions still required.
+> **Purpose:** Explain the generated OpenAPI contract, document implemented API behavior, and track remaining API proposals/decisions.
 >
-> **Status:** Partial implementation reference; remaining routes are proposals.
-> **Version:** Draft 0.2
+> **Status:** Generated contract for implemented routes; remaining routes are proposals.
+> **Version:** 1.0.0
 > **Last updated:** 2026-12-23
 
 ## 1. Evidence and scope
 
-The repository now contains a Django REST backend slice for tenant membership, asset inventory, and authorization/scope review. There is still no checked-in OpenAPI/Swagger contract or running production service. This document distinguishes routes verified in source/tests from endpoint proposals in the [original idea](../idea.md) and inferred candidates. It must not be used as evidence that unimplemented routes exist or that the service was tested in production.
+The repository contains a Django REST backend slice for tenant membership, asset inventory, authorization/scope review, and audit reads. The checked-in [OpenAPI 3.0.3 contract](openapi.yaml) is generated from current routes/serializers and validated in CI. This document distinguishes routes verified in source/tests from endpoint proposals in the [original idea](../idea.md) and inferred candidates. It is not evidence of production deployment/runtime testing.
 
 The implemented backend uses Django REST Framework `SessionAuthentication`, authenticated-user permissions, and active tenant memberships. OIDC is not integrated. See the [V1 PRD](V1/5、Ariba Vulnerability Manager-PRD文档-V1.md) and [system architecture](8、Ariba-Vulnerability-Manager-Architecture.md).
+
+The schema and Swagger UI are staff-only at `/api/schema/` and `/api/docs/`. Regenerate the checked-in contract from the `backend/` directory with `python manage.py spectacular --settings=config.test_settings --file ../docs/AVM/openapi.yaml --validate`. CI generates to a temporary file and fails if it differs from the checked-in artifact.
 
 ## 2. Original idea endpoint inventory
 
@@ -211,8 +213,8 @@ These release assignments align with the [product release plan](6、Ariba Vulner
 1. Review and approve/reject the inferred V1 candidate operations in section 6.
 2. Approve the resource model and decide whether `/scans/` represents a scan job, a run, or both.
 3. Approve authentication, permission matrix, request/response schemas, errors, pagination, and idempotency behavior.
-4. Create a version-controlled OpenAPI 3.x contract and validate it in CI.
-5. Implement routes and contract tests; then replace proposal-only status with evidence-backed endpoint documentation.
+4. Keep the checked-in OpenAPI 3.0.3 artifact in sync with routes/serializers; CI validates it against regenerated output.
+5. Implement remaining V1 routes and contract tests before adding them to the OpenAPI contract.
 
 ## 8. Related documents
 
@@ -223,7 +225,7 @@ These release assignments align with the [product release plan](6、Ariba Vulner
 
 ---
 
-**Document version:** 0.2
+**Document version:** 1.0.0
 **Created:** 2026-12-23  
 **Last updated:** 2026-12-23  
-**Status:** Partial implementation reference; remaining contract and routes pending
+**Status:** Implemented-route contract generated; remaining V1 routes are proposals

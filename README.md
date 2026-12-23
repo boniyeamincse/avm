@@ -40,3 +40,5 @@ python manage.py test --settings=config.test_settings
 ## API and security boundaries
 
 The implementation covers tenant-scoped asset inventory, authorization workflow, membership administration, and read-only audit access. The API contract and remaining V1 operations are listed in [docs/AVM/API.md](docs/AVM/API.md). No scan worker or scanner command is exposed.
+
+The generated OpenAPI 3.0.3 contract is checked in at [docs/AVM/openapi.yaml](docs/AVM/openapi.yaml). Staff users can view the schema at `/api/schema/` and Swagger UI at `/api/docs/`. CI regenerates the schema and checks it against the committed contract.

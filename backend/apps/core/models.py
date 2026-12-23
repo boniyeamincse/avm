@@ -225,6 +225,9 @@ class AuthorizationEvent(models.Model):
         return f"{self.event_type} authorization {self.authorization_id}"
 
 
+AuthorizationStatusChoices = AuthorizationRequest.Status
+
+
 class AuditEvent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(

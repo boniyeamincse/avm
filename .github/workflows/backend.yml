@@ -1,0 +1,45 @@
+name: Backend API
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-contract:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Check Django configuration
+        working-directory: backend
+        run: python manage.py check --settings=config.test_settings
+
+      - name: Run backend tests
+        working-directory: backend
+        run: python manage.py test --settings=config.test_settings
+
+      - name: Generate and validate OpenAPI schema
+        working-directory: backend
+        run: python manage.py spectacular --settings=config.test_settings --file /tmp/avm-openapi.yaml --validate
+
+      - name: Check OpenAPI contract is up to date
+        run: diff -u docs/AVM/openapi.yaml /tmp/avm-openapi.yaml
