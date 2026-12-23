@@ -8,6 +8,7 @@ from rest_framework.test import APITestCase
 
 from .models import (
     Asset,
+    AuditEvent,
     AuthorizationEvent,
     AuthorizationRequest,
     Tenant,
@@ -54,6 +55,31 @@ class AssetApiTests(APITestCase):
         self.assertEqual(Asset.objects.get().tenant, self.tenant)
         self.assertNotIn("tenant", response.data)
         self.assertNotIn("tenant_id", response.data)
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                tenant=self.tenant,
+                actor=self.analyst,
+                action="asset.created",
+            ).exists()
+        )
+
+    def test_asset_update_audits_changed_field_names(self):
+        asset = Asset.objects.create(
+            tenant=self.tenant,
+            name="Existing",
+            identifier="existing.example.test",
+            asset_type=Asset.AssetType.SERVER,
+        )
+
+        response = self.client.patch(
+            reverse("asset-detail", args=[asset.id]),
+            {"criticality": Asset.Criticality.CRITICAL},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        event = AuditEvent.objects.get(action="asset.updated")
+        self.assertEqual(event.metadata["changed_fields"], ["criticality"])
 
     def test_user_cannot_read_asset_from_another_tenant(self):
         foreign_asset = Asset.objects.create(
@@ -221,6 +247,14 @@ class AuthorizationApiTests(APITestCase):
         self.assertEqual(request.requested_by, self.analyst)
         self.assertEqual(request.events.count(), 1)
         self.assertEqual(request.events.first().event_type, AuthorizationEvent.EventType.REQUESTED)
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                tenant=self.tenant,
+                actor=self.analyst,
+                action="authorization.requested",
+                object_id=str(request.id),
+            ).exists()
+        )
 
     def test_requester_cannot_approve_their_own_request(self):
         response = self.create_request(user=self.admin)
@@ -273,6 +307,14 @@ class AuthorizationApiTests(APITestCase):
         self.assertEqual(request.reviewed_by, self.admin)
         self.assertEqual(request.events.count(), 2)
         self.assertEqual(request.events.last().event_type, AuthorizationEvent.EventType.APPROVED)
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                tenant=self.tenant,
+                actor=self.admin,
+                action="authorization.approved",
+                object_id=str(request.id),
+            ).exists()
+        )
 
     def test_expired_request_cannot_be_approved(self):
         now = timezone.now()
@@ -375,3 +417,166 @@ class AuthorizationApiTests(APITestCase):
 
         self.assertEqual(patch_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertEqual(delete_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+class MembershipAndAuditApiTests(APITestCase):
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name="Blue Team")
+        self.other_tenant = Tenant.objects.create(name="Red Team")
+        self.admin = User.objects.create_user(username="tenant-admin")
+        self.analyst = User.objects.create_user(username="analyst")
+        self.auditor = User.objects.create_user(username="auditor")
+        self.new_user = User.objects.create_user(username="new-member")
+        self.admin_membership = TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.admin,
+            role=TenantMembership.Role.ADMIN,
+        )
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.analyst,
+            role=TenantMembership.Role.ANALYST,
+        )
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.auditor,
+            role=TenantMembership.Role.AUDITOR,
+        )
+        self.membership_url = reverse("membership-list")
+        self.audit_url = reverse("audit-event-list")
+
+    def test_admin_can_create_membership_and_mutation_is_audited(self):
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.post(
+            self.membership_url,
+            {
+                "user": self.new_user.id,
+                "role": TenantMembership.Role.ASSET_OWNER,
+                "tenant_id": str(self.other_tenant.id),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        membership = TenantMembership.objects.get(user=self.new_user)
+        self.assertEqual(membership.tenant, self.tenant)
+        self.assertEqual(response.data["username"], "new-member")
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                tenant=self.tenant,
+                actor=self.admin,
+                action="membership.created",
+                object_id=str(membership.id),
+            ).exists()
+        )
+
+    def test_only_admin_can_manage_memberships(self):
+        self.client.force_authenticate(self.analyst)
+
+        list_response = self.client.get(self.membership_url)
+        create_response = self.client.post(
+            self.membership_url,
+            {"user": self.new_user.id, "role": TenantMembership.Role.ANALYST},
+            format="json",
+        )
+
+        self.assertEqual(list_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(create_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(TenantMembership.objects.filter(user=self.new_user).exists())
+
+    def test_last_active_admin_cannot_be_demoted_or_deactivated(self):
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.patch(
+            reverse("membership-detail", args=[self.admin_membership.id]),
+            {"role": TenantMembership.Role.ANALYST, "is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.admin_membership.refresh_from_db()
+        self.assertEqual(self.admin_membership.role, TenantMembership.Role.ADMIN)
+        self.assertTrue(self.admin_membership.is_active)
+
+    def test_membership_user_and_tenant_cannot_be_changed(self):
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.patch(
+            reverse("membership-detail", args=[self.admin_membership.id]),
+            {
+                "user": self.new_user.id,
+                "role": TenantMembership.Role.ADMIN,
+                "tenant_id": str(self.other_tenant.id),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(TenantMembership.objects.get(pk=self.admin_membership.pk).user, self.admin)
+        self.assertEqual(TenantMembership.objects.get(pk=self.admin_membership.pk).tenant, self.tenant)
+
+    def test_membership_delete_is_not_supported(self):
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.delete(
+            reverse("membership-detail", args=[self.admin_membership.id])
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_audit_list_is_tenant_scoped_and_only_admin_or_auditor_can_read(self):
+        AuditEvent.objects.create(
+            tenant=self.tenant,
+            actor=self.admin,
+            action="test.action",
+            object_type="test",
+            object_id="one",
+            metadata={"changed_fields": ["role"]},
+        )
+        AuditEvent.objects.create(
+            tenant=self.other_tenant,
+            actor=self.admin,
+            action="test.action",
+            object_type="test",
+            object_id="two",
+        )
+        self.client.force_authenticate(self.admin)
+
+        admin_response = self.client.get(self.audit_url, {"action": "test.action"})
+
+        self.assertEqual(admin_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(admin_response.data["count"], 1)
+        self.assertEqual(admin_response.data["results"][0]["object_id"], "one")
+
+        self.client.force_authenticate(self.analyst)
+        analyst_response = self.client.get(self.audit_url)
+        self.assertEqual(analyst_response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(self.auditor)
+        auditor_response = self.client.get(self.audit_url)
+        self.assertEqual(auditor_response.status_code, status.HTTP_200_OK)
+
+    def test_audit_events_are_read_only(self):
+        event = AuditEvent.objects.create(
+            tenant=self.tenant,
+            actor=self.admin,
+            action="test.action",
+            object_type="test",
+            object_id="immutable",
+        )
+        self.client.force_authenticate(self.admin)
+
+        patch_response = self.client.patch(
+            reverse("audit-event-detail", args=[event.id]),
+            {"action": "tampered"},
+            format="json",
+        )
+        delete_response = self.client.delete(
+            reverse("audit-event-detail", args=[event.id])
+        )
+
+        self.assertEqual(patch_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(delete_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        event.refresh_from_db()
+        self.assertEqual(event.action, "test.action")

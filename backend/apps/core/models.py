@@ -223,3 +223,38 @@ class AuthorizationEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.event_type} authorization {self.authorization_id}"
+
+
+class AuditEvent(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.PROTECT,
+        related_name="audit_events",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="audit_records",
+    )
+    action = models.CharField(max_length=80)
+    object_type = models.CharField(max_length=64)
+    object_id = models.CharField(max_length=64)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        indexes = [
+            models.Index(
+                fields=["tenant", "created_at"],
+                name="audit_tenant_created_idx",
+            ),
+            models.Index(
+                fields=["tenant", "action"],
+                name="audit_tenant_action_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.action} {self.object_type}:{self.object_id}"

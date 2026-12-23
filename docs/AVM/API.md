@@ -32,9 +32,9 @@ The paths below are copied from the original project idea. Release mapping is in
 
 **Count:** 11 operations in the original proposal; two collection routes are implemented and tested. Release assignments are inferred from the current product roadmap and require approval.
 
-## 3. Implemented asset API contract
+## 3. Implemented API contracts
 
-**Evidence:** `backend/apps/core/urls.py`, `views.py`, `serializers.py`, `tenant_context.py`, `permissions.py`, `authorization_service.py`, `models.py`, and `tests.py`. Tests cover tenant boundaries, roles, validation, approval transitions, and audit events. No production runtime was exercised.
+**Evidence:** `backend/apps/core/urls.py`, `views.py`, `serializers.py`, `tenant_context.py`, `permissions.py`, `authorization_service.py`, `audit.py`, `models.py`, `admin.py`, and `tests.py`. Tests cover tenant boundaries, roles, validation, approval transitions, and audit events. No production runtime was exercised.
 
 ### Authentication and tenant context
 
@@ -44,6 +44,7 @@ The paths below are copied from the original project idea. Release mapping is in
 - Invalid `X-Tenant-ID` format returns `400`; a tenant with no active membership for the user returns `403`.
 - Tenant IDs are not serializer fields and cannot select or change the tenant for a write.
 - Any active tenant member may read assets. Only `admin` and `analyst` memberships may create or update assets. `asset_owner` and `auditor` are read-only for this API.
+- Tenant membership management is restricted to the active tenant `admin` role. Audit-event reads are restricted to `admin` and `auditor` roles.
 
 ### Routes and behavior
 
@@ -124,11 +125,34 @@ The server sets tenant, requester, status, reviewers, timestamps, and audit even
 | Request object belongs to another tenant | `404` |
 | `PUT`, `PATCH`, or `DELETE` | `405` |
 
-Audit events are visible as a read-only nested history on the authorization detail response. They are protected from mutation through the REST API and Django admin; a platform-wide audit-event API remains unimplemented.
+Authorization transition events are visible as a read-only nested history on the authorization detail response. The shared audit-event API is documented below.
+
+### Tenant membership and platform audit API
+
+Membership administration and audit access are tenant-scoped. The API does not expose a user directory or OIDC login flow.
+
+| Method and path | Behavior | Access |
+|:---|:---|:---|
+| `GET /api/v1/memberships/` | List memberships in the active tenant; standard DRF page envelope, page size 50 | Tenant `admin` only |
+| `POST /api/v1/memberships/` | Add an existing active user to the tenant; returns `201` and writes `membership.created` audit event | Tenant `admin` only |
+| `GET /api/v1/memberships/{id}/` | Read one membership in the active tenant | Tenant `admin` only |
+| `PUT /api/v1/memberships/{id}/` | Replace writable role/status fields; user and tenant are immutable | Tenant `admin` only |
+| `PATCH /api/v1/memberships/{id}/` | Partially update role or active status; writes `membership.updated` audit event | Tenant `admin` only |
+| `DELETE /api/v1/memberships/{id}/` | Not supported; deactivate instead | `405 Method Not Allowed` |
+| `GET /api/v1/audit-events/` | List tenant-scoped audit events; page size 50; exact filters: `action`, `object_type`, `object_id` | Tenant `admin` or `auditor` |
+| `GET /api/v1/audit-events/{id}/` | Read one event in the active tenant | Tenant `admin` or `auditor` |
+
+Membership JSON fields: `user` (existing user ID, required on create), `username` (response only), `role` (`admin`, `analyst`, `asset_owner`, `auditor`), and `is_active` (defaults true). The server assigns tenant and membership ID. The user cannot be changed after creation. Duplicate tenant/user membership is rejected. The last active tenant administrator cannot be demoted or deactivated; an administrator must remain active.
+
+The audit serializer is read-only. Event records contain `actor_id`, action, object type/ID, safe metadata, and timestamp. Current action names include `asset.created`, `asset.updated`, `membership.created`, `membership.updated`, `authorization.requested`, `authorization.approved`, `authorization.rejected`, and `authorization.revoked`. Metadata records changed field names or non-sensitive role/status details; it does not store raw scope lists, credentials, or evidence contents. Mutations and their corresponding audit writes are in the same database transaction. Tenant/user deletion is protected while audit records refer to them.
+
+For initial setup only, a Django superuser can create a tenant and its first membership through the superuser-only admin. Membership edits and asset changes otherwise go through the audited API; audit and authorization event admin pages are read-only.
+
+Membership/audit errors: invalid user/role, duplicate membership, or last-admin removal returns `400`; non-admin membership management and analyst audit reads return `403`; cross-tenant objects are hidden as `404`; unsupported mutation methods on audit records return `405`.
 
 ## 4. Remaining cross-cutting contract requirements
 
-The following requirements come from planning documents. Tenant membership and authorization enforcement are implemented for asset and authorization APIs; scan, finding, remediation, reporting, and integration APIs do not exist yet.
+The following requirements come from planning documents. Tenant membership, asset, authorization, and audit enforcement are implemented for the documented routes; scan, finding, remediation, reporting, and integration APIs do not exist yet.
 
 - Derive tenant context from authenticated membership; do not trust a tenant ID supplied by the caller as authorization.
 - Authorize every object read/write and every list/export operation within the tenant boundary.
@@ -138,7 +162,7 @@ The following requirements come from planning documents. Tenant membership and a
 - Record security-relevant actions in an audit trail without logging credentials or sensitive evidence.
 - Apply idempotency and bounded retry behavior to asynchronous job creation/dispatch; expose job and run states without claiming completion prematurely.
 
-The source list does not define detailed authorization/scope endpoints or object-level operations for the unimplemented resources. Section 6 records candidate paths inferred from V1 journeys; owners, resource semantics, and final paths still require approval.
+The source list does not define scan-profile, scan-run, finding, or remediation object operations. Section 6 records candidate paths inferred from V1 journeys; owners, resource semantics, and final paths still require approval.
 
 ## 5. Contract details intentionally left open
 
@@ -171,14 +195,12 @@ The original route list is not sufficient to complete the V1 journeys in the PRD
 | Inspect job and run state | `GET /api/v1/scans/{scan_id}/`, `GET /api/v1/scans/{scan_id}/runs/`, `GET /api/v1/scans/{scan_id}/runs/{run_id}/` | Users need job/run state and safe failure details after create/start/cancel. | Inferred; decide whether `id` is a job or run ID |
 | Read/update a finding | `GET /api/v1/findings/{finding_id}/`, `PATCH /api/v1/findings/{finding_id}/` | V1 triage, assignment, disposition, and resolution notes need detail and controlled updates. | Inferred; state transition rules TBD |
 | List/read/update remediation | `GET /api/v1/remediations/`, `GET /api/v1/remediations/{remediation_id}/`, `PATCH /api/v1/remediations/{remediation_id}/` | V1 supports manual assignment/status and resolution notes; verification remains V1.1. | Inferred; fields and permissions TBD |
-| Read audit history | `GET /api/v1/audit-events/` | The PRD includes audit review; access must be tenant-scoped and read-only. | Inferred; retention/filter contract TBD |
-| Administer tenant memberships | `GET /api/v1/memberships/`, `POST /api/v1/memberships/`, `PATCH /api/v1/memberships/{membership_id}/` | V1 tenant administrators manage membership/roles; authenticated tenant context must be derived server-side. | Inferred; OIDC lifecycle and role model TBD |
 
 The candidate paths use the existing `/api/v1/` convention but remain subject to resource-model review. The initial backend uses Django sessions and exposes no API login endpoint. When OIDC is selected, decide whether authentication remains at a reverse proxy/identity gateway or whether AVM needs explicit callback/session endpoints.
 
 ### Release placement requiring confirmation
 
-- V1: assets and authorization/scope review are implemented; scan jobs/runs, findings, manual remediation tracking, memberships API, and platform-wide audit coverage remain to be implemented.
+- V1: assets, authorization/scope review, membership administration, and tenant-scoped audit reads are implemented; scan jobs/runs, findings, and manual remediation APIs remain to be implemented.
 - V1.1 candidate: vulnerability-intelligence query, reports, risk-priority details, and verification operations.
 - V1.2 candidate: Wazuh and other connector management/status operations. A generic integration-status route should not imply that every provider is available in V1.
 

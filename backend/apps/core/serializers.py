@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from .models import (
     Asset,
+    AuditEvent,
     AuthorizationEvent,
     AuthorizationRequest,
     TenantMembership,
@@ -216,3 +217,44 @@ class AuthorizationRequestSerializer(serializers.ModelSerializer):
 
 class AuthorizationDecisionSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+class TenantMembershipSerializer(serializers.ModelSerializer):
+    user = serializers.PrimaryKeyRelatedField(queryset=User.objects.all())
+    username = serializers.ReadOnlyField(source="user.get_username")
+
+    class Meta:
+        model = TenantMembership
+        fields = ["id", "user", "username", "role", "is_active", "created_at"]
+        read_only_fields = ["id", "username", "created_at"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance is not None:
+            self.fields["user"].read_only = True
+
+    def validate_user(self, user):
+        tenant = self.context["tenant"]
+        memberships = TenantMembership.objects.filter(tenant=tenant, user=user)
+        if self.instance is not None:
+            memberships = memberships.exclude(pk=self.instance.pk)
+        if memberships.exists():
+            raise serializers.ValidationError("This user already has a membership in the tenant.")
+        return user
+
+
+class AuditEventSerializer(serializers.ModelSerializer):
+    actor_id = serializers.ReadOnlyField()
+
+    class Meta:
+        model = AuditEvent
+        fields = [
+            "id",
+            "actor_id",
+            "action",
+            "object_type",
+            "object_id",
+            "metadata",
+            "created_at",
+        ]
+        read_only_fields = fields

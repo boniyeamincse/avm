@@ -2,6 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from .audit import record_audit_event
 from .models import AuthorizationEvent, AuthorizationRequest
 
 
@@ -68,5 +69,13 @@ def transition_authorization(
         from_status=previous_status,
         to_status=new_status,
         reason=reason.strip(),
+    )
+    record_audit_event(
+        tenant=authorization.tenant,
+        actor=actor,
+        action=f"authorization.{new_status}",
+        object_type="authorization",
+        object_id=authorization.pk,
+        metadata={"from_status": previous_status, "to_status": new_status},
     )
     return authorization

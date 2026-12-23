@@ -1,16 +1,26 @@
+from django.db import transaction
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from .audit import record_audit_event
 from .authorization_service import transition_authorization
-from .models import Asset, AuthorizationEvent, AuthorizationRequest, TenantMembership
+from .models import (
+    Asset,
+    AuditEvent,
+    AuthorizationEvent,
+    AuthorizationRequest,
+    TenantMembership,
+)
 from .permissions import AssetRolePermission
 from .serializers import (
     AssetSerializer,
+    AuditEventSerializer,
     AuthorizationDecisionSerializer,
     AuthorizationRequestSerializer,
+    TenantMembershipSerializer,
 )
 from .tenant_context import TenantContextMixin
 
@@ -27,13 +37,45 @@ class AssetViewSet(TenantContextMixin, viewsets.ModelViewSet):
         tenant = self.get_tenant()
         if not AssetRolePermission().can_write_in_tenant(self.request, tenant):
             raise PermissionDenied("This role cannot create assets.")
-        serializer.save(tenant=tenant)
+        with transaction.atomic():
+            asset = serializer.save(tenant=tenant)
+            record_audit_event(
+                tenant=tenant,
+                actor=self.request.user,
+                action="asset.created",
+                object_type="asset",
+                object_id=asset.pk,
+                metadata={"asset_type": asset.asset_type},
+            )
 
     def perform_update(self, serializer):
         tenant = self.get_tenant()
         if not AssetRolePermission().can_write_in_tenant(self.request, tenant):
             raise PermissionDenied("This role cannot update assets.")
-        serializer.save()
+        with transaction.atomic():
+            asset = serializer.instance
+            previous = {
+                "name": asset.name,
+                "identifier": asset.identifier,
+                "asset_type": asset.asset_type,
+                "criticality": asset.criticality,
+                "owner_id": asset.owner_id,
+                "is_active": asset.is_active,
+            }
+            asset = serializer.save()
+            changed_fields = [
+                field
+                for field, value in previous.items()
+                if value != getattr(asset, field)
+            ]
+            record_audit_event(
+                tenant=tenant,
+                actor=self.request.user,
+                action="asset.updated",
+                object_type="asset",
+                object_id=asset.pk,
+                metadata={"changed_fields": changed_fields},
+            )
 
 
 class AuthorizationRequestViewSet(
@@ -67,17 +109,26 @@ class AuthorizationRequestViewSet(
         if not can_request:
             raise PermissionDenied("This role cannot request assessment authorization for this asset.")
 
-        authorization = serializer.save(
-            tenant=membership.tenant,
-            requested_by=self.request.user,
-        )
-        AuthorizationEvent.objects.create(
-            authorization=authorization,
-            actor=self.request.user,
-            event_type=AuthorizationEvent.EventType.REQUESTED,
-            from_status="",
-            to_status=AuthorizationRequest.Status.PENDING,
-        )
+        with transaction.atomic():
+            authorization = serializer.save(
+                tenant=membership.tenant,
+                requested_by=self.request.user,
+            )
+            AuthorizationEvent.objects.create(
+                authorization=authorization,
+                actor=self.request.user,
+                event_type=AuthorizationEvent.EventType.REQUESTED,
+                from_status="",
+                to_status=AuthorizationRequest.Status.PENDING,
+            )
+            record_audit_event(
+                tenant=membership.tenant,
+                actor=self.request.user,
+                action="authorization.requested",
+                object_type="authorization",
+                object_id=authorization.pk,
+                metadata={"asset_id": str(authorization.asset_id)},
+            )
 
     def _decision_reason(self) -> str:
         serializer = AuthorizationDecisionSerializer(data=self.request.data)
@@ -122,3 +173,123 @@ class AuthorizationRequestViewSet(
             raise PermissionDenied("Only the requester or a tenant administrator can revoke approval.")
         reason = self._decision_reason()
         return self._transition(authorization, action_name="revoke", reason=reason)
+
+
+class TenantMembershipViewSet(
+    TenantContextMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = TenantMembershipSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+
+    def _require_tenant_admin(self):
+        membership = self.get_membership()
+        if membership.role != TenantMembership.Role.ADMIN:
+            raise PermissionDenied("Only tenant administrators can manage memberships.")
+        return membership
+
+    def get_queryset(self):
+        membership = self._require_tenant_admin()
+        return TenantMembership.objects.filter(tenant=membership.tenant).select_related("user")
+
+    def perform_create(self, serializer):
+        membership = self._require_tenant_admin()
+        tenant = membership.tenant
+        with transaction.atomic():
+            list(
+                TenantMembership.objects.select_for_update().filter(tenant=tenant)
+            )
+            new_membership = serializer.save(tenant=tenant)
+            record_audit_event(
+                tenant=tenant,
+                actor=self.request.user,
+                action="membership.created",
+                object_type="tenant_membership",
+                object_id=new_membership.pk,
+                metadata={
+                    "user_id": new_membership.user_id,
+                    "role": new_membership.role,
+                    "is_active": new_membership.is_active,
+                },
+            )
+
+    def perform_update(self, serializer):
+        membership = self._require_tenant_admin()
+        tenant = membership.tenant
+        with transaction.atomic():
+            locked_memberships = list(
+                TenantMembership.objects.select_for_update().filter(tenant=tenant)
+            )
+            current = next(
+                (item for item in locked_memberships if item.pk == serializer.instance.pk),
+                None,
+            )
+            if current is None:
+                raise PermissionDenied("Membership is not available in this tenant.")
+
+            new_role = serializer.validated_data.get("role", current.role)
+            new_is_active = serializer.validated_data.get("is_active", current.is_active)
+            removes_admin = (
+                current.role == TenantMembership.Role.ADMIN
+                and current.is_active
+                and (
+                    new_role != TenantMembership.Role.ADMIN
+                    or not new_is_active
+                )
+            )
+            if removes_admin:
+                active_admin_count = sum(
+                    item.is_active and item.role == TenantMembership.Role.ADMIN
+                    for item in locked_memberships
+                )
+                if active_admin_count <= 1:
+                    raise ValidationError(
+                        {"role": "The tenant must retain at least one active administrator."}
+                    )
+
+            previous = {"role": current.role, "is_active": current.is_active}
+            serializer.instance = current
+            updated = serializer.save()
+            record_audit_event(
+                tenant=tenant,
+                actor=self.request.user,
+                action="membership.updated",
+                object_type="tenant_membership",
+                object_id=updated.pk,
+                metadata={
+                    "user_id": updated.user_id,
+                    "before": previous,
+                    "after": {"role": updated.role, "is_active": updated.is_active},
+                },
+            )
+
+
+class AuditEventViewSet(
+    TenantContextMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = AuditEventSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        membership = self.get_membership()
+        if membership.role not in {
+            TenantMembership.Role.ADMIN,
+            TenantMembership.Role.AUDITOR,
+        }:
+            raise PermissionDenied("Only tenant administrators and auditors can read audit events.")
+
+        queryset = AuditEvent.objects.filter(tenant=membership.tenant).select_related("actor")
+        for field in ("action", "object_type", "object_id"):
+            value = self.request.query_params.get(field)
+            if value:
+                queryset = queryset.filter(**{field: value[:128]})
+        return queryset
