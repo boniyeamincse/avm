@@ -293,7 +293,7 @@ export default function AssetsPage() {
         </div>
         <div className="heading-actions">
           <button className="button button-secondary" onClick={() => void loadAssets(activeTenant || undefined)} disabled={loadState === "loading"}><RefreshCw size={15} className={loadState === "loading" ? "spin-icon" : ""} /> Refresh</button>
-          <button className="button button-primary" onClick={openCreateForm}><Plus size={17} /> Add asset</button>
+          <button className="button button-primary" onClick={openCreateForm} disabled={loadState !== "ready"} title={loadState !== "ready" ? "Connect an authorized tenant session first" : undefined}><Plus size={17} /> Add asset</button>
         </div>
       </section>
 
@@ -348,7 +348,7 @@ export default function AssetsPage() {
         {loadState === "error" && <div className="inline-error"><ShieldAlert size={18} /><div><strong>Couldn’t load the inventory</strong><span>{loadError}</span></div><button className="button button-secondary" onClick={() => void loadAssets(activeTenant || undefined)}>Try again</button></div>}
 
         {loadState === "ready" && assets.length === 0 && (
-          <div className="empty-state"><div className="empty-art"><div className="empty-art-ring" /><div className="empty-art-icon"><Database size={24} /></div><Sparkles className="empty-sparkle" size={17} /></div><span className="state-kicker">A CLEAN START</span><h3>Your inventory starts here</h3><p>Add an asset your team is authorized to manage. Assessment approval and scanning are separate workflows.</p><button className="button button-primary" onClick={openCreateForm}><Plus size={16} /> Add your first asset</button></div>
+          <div className="empty-state"><div className="empty-art"><div className="empty-art-ring" /><div className="empty-art-icon"><Database size={24} /></div><Sparkles className="empty-sparkle" size={17} /></div><span className="state-kicker">A CLEAN START</span><h3>Your inventory starts here</h3><p>Add an asset your team is authorized to manage. Assessment approval and scanning are separate workflows.</p><button className="button button-primary" onClick={openCreateForm} disabled={loadState !== "ready"}><Plus size={16} /> Add your first asset</button></div>
         )}
 
         {loadState === "ready" && assets.length > 0 && filteredAssets.length === 0 && (
