@@ -232,7 +232,7 @@ Data sources:
 | -- | ------------------------ | ------------------------- |
 | 01 | Dashboard                | Security overview         |
 | 02 | Asset Inventory          | IP, DNS, OS, software     |
-| 03 | Asset Discovery          | Network discovery         |
+| 03 | Asset Discovery          | Continuous network/cloud discovery |
 | 04 | Scan Management          | Create, schedule, cancel  |
 | 05 | Network Scanner          | Ports, services, exposure |
 | 06 | Web Scanner              | Web & API assessment      |
@@ -241,7 +241,7 @@ Data sources:
 | 09 | Vulnerability Management | Findings & CVE            |
 | 10 | Threat Intelligence      | KEV, EPSS, NVD            |
 | 11 | Risk Prioritization      | Risk scoring              |
-| 12 | Remediation              | Assign, track, verify     |
+| 12 | Remediation              | Assign, track, verify, recommended fix |
 | 13 | Compliance               | CIS, NIST, ISO 27001      |
 | 14 | Reporting                | PDF, Excel                |
 | 15 | Integrations             | Wazuh, SIEM, ticketing    |
@@ -315,6 +315,21 @@ Data sources:
 
 এখানে priority শুধু CVSS-এর ওপর নির্ভর করবে না। Risk engine-এর scoring policy configurable হবে এবং প্রতিটি সিদ্ধান্তের কারণ দেখাবে।
 
+### **Remediation SLA**
+
+Priority অনুযায়ী remediation deadline (tenant-configurable):
+
+| Priority  | SLA (days) |
+| --------- | ---------- |
+| Critical  | 7          |
+| High      | 30         |
+| Medium    | 90         |
+| Low       | 180 (best effort) |
+
+- `remediations.due_date` এই SLA থেকে priority অনুযায়ী automatically calculate হবে।
+- SLA breach হলে escalation notification যাবে।
+- Customer/tenant নিজেদের SLA policy override করতে পারবে।
+
 ### **Remediation lifecycle**
 
 **Finding lifecycle**
@@ -330,6 +345,17 @@ Workflow
 7. Closed
 
 False Positive, Accepted Risk এবং Exception আলাদা status হিসেবে থাকবে।
+
+### **Smart remediation**
+
+প্রতিটি vulnerability-এর জন্য recommended fix দেখাবে:
+
+- CVE/vendor advisory থেকে patch version ও fix link।
+- Asset software inventory মিলিয়ে affected package identification।
+- Configuration hardening suggestion (যদি applicable)।
+- Fix verification step (patch-এর পর rescan)।
+
+Recommendation source provenance সহ থাকবে; এটি automatic patch execution নয় — engineer approve করে fix করবে।
 
 ## **6. Scanner Security & Safety Architecture**
 
@@ -463,10 +489,10 @@ ariba-vulnerability-manager/
 2. **Weeks 4–6: Asset Management**
    - Asset inventory
    - Scope management
-   - Network discovery integration
+   - Continuous/scheduled network discovery
    - Asset identification
 
-     Deliverable: Asset inventory
+      Deliverable: Asset inventory
 3. **Weeks 7–10: Scanner Engine**
    - Scan orchestrator
    - Nmap integration

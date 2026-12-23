@@ -182,7 +182,7 @@ The source list does not define scan-profile, scan-run, finding, or remediation 
 | Scan creation | How asset IDs and approved scope are referenced; approval evidence; immutable profile/scope snapshot; scheduling and rate limits |
 | Async lifecycle | Whether create queues immediately or requires `/start/`; job vs run identifiers; idempotency key and retry semantics |
 | Findings | Finding identity, source provenance, confidence, severity, optional CVE match, evidence-reference authorization |
-| Remediation | V1 manual status transitions, assignment permissions, resolution note, and future V1.1 verification/exception contracts |
+| Remediation | V1 manual status transitions, assignment permissions, resolution note, and future V1.1 verification/exception, SLA, and recommended-fix contracts |
 | Reports | Synchronous vs asynchronous generation, file formats, retention, tenant-safe download URLs |
 | Integrations | Which providers are supported, credential references, sync state, and health semantics |
 | Versioning | Compatibility policy, deprecation window, schema evolution, OpenAPI publication path |
@@ -191,7 +191,7 @@ Do not infer response status codes, success wrappers, field names, example IDs, 
 
 ## 6. V1 contract boundary and missing operation coverage
 
-The V1 PRD limits the first release to authenticated tenant-aware access, assets, authorization/scope checks, one approved assessment adapter, asynchronous job/run state, normalized observations, manual triage/assignment, and audit. External CVE/KEV/EPSS enrichment, computed AVM risk priority, risk acceptance/exception approvals, due-date workflow, and rescan verification are planned for V1.1.
+The V1 PRD limits the first release to authenticated tenant-aware access, assets, authorization/scope checks, one approved assessment adapter, asynchronous job/run state, normalized observations, manual triage/assignment, and audit. External CVE/KEV/EPSS enrichment, computed AVM risk priority, risk acceptance/exception approvals, due-date workflow with severity-based SLA tiers, recommended fix guidance, and rescan verification are planned for V1.1.
 
 The original route list is not sufficient to complete the V1 journeys in the PRD. The following **candidate operations are inferred from those user journeys**; the paths are suggestions for review, not approved routes or evidence of implementation.
 
@@ -207,7 +207,7 @@ The candidate paths use the existing `/api/v1/` convention but remain subject to
 ### Release placement requiring confirmation
 
 - V1: assets, authorization/scope review, membership administration, and tenant-scoped audit reads are implemented; scan jobs/runs, findings, and manual remediation APIs remain to be implemented.
-- V1.1 candidate: vulnerability-intelligence query, reports, risk-priority details, and verification operations.
+- V1.1 candidate: vulnerability-intelligence query, reports, risk-priority details, recommended fix guidance, severity-based SLA due dates, and verification operations.
 - V1.2 candidate: Wazuh and other connector management/status operations. A generic integration-status route should not imply that every provider is available in V1.
 
 These release assignments align with the [product release plan](6、Ariba Vulnerability Manager-产品与版本规划.md), but are still proposals. Confirm each operation before publishing an approved API contract.
