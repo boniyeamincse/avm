@@ -46,7 +46,20 @@ a { color: inherit; text-decoration: none; }
 .muted-icon { color: #8190a3; }
 .nav-label { margin: 0 10px 10px; color: #73839a; font-size: 9px; font-weight: 700; letter-spacing: .13em; }
 .nav-label-spaced { margin-top: 27px; }
-.primary-nav { display: flex; flex-direction: column; gap: 4px; }
+.primary-nav { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 3px; overflow-x: hidden; overflow-y: auto; padding: 0 2px 10px 0; scrollbar-color: rgba(165, 184, 209, .28) transparent; scrollbar-width: thin; }
+.nav-section { display: flex; flex-direction: column; }
+.nav-section-trigger { display: flex; width: 100%; min-height: 37px; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #a9b5c5; text-align: left; font-size: 11px; font-weight: 600; transition: background .16s ease, color .16s ease; }
+.nav-section-trigger:hover, .nav-section-active { background: rgba(255,255,255,.055); color: #eff4fc; }
+.nav-section-trigger > svg:first-child { flex: 0 0 auto; color: #8fa4bf; }
+.nav-section-active > svg:first-child { color: #8db9ff; }
+.nav-section-chevron { margin-left: auto; color: #7789a0; transition: transform .16s ease; }
+.nav-section-chevron-open { transform: rotate(90deg); }
+.nav-submenu { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px 20px; }
+.nav-subitem { display: flex; min-height: 29px; align-items: center; gap: 6px; padding: 0 9px; border-left: 1px solid rgba(168, 188, 214, .18); color: #9eacbd; font-size: 10px; line-height: 1.25; transition: background .14s ease, color .14s ease; }
+.nav-subitem[href]:hover { border-left-color: #83b3f8; background: rgba(255,255,255,.045); color: #f2f6fc; }
+.nav-subitem-active { border-left: 2px solid #78a9f3; color: #eaf2ff; font-weight: 600; }
+.nav-subitem-planned { color: #78889d; cursor: default; }
+.nav-item-planned-badge { margin-left: auto; color: #6f8097; font-size: 7px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .nav-item { display: flex; min-height: 39px; align-items: center; gap: 11px; padding: 0 11px; border-radius: 7px; color: #a9b5c5; font-size: 12px; font-weight: 500; transition: background .16s ease, color .16s ease; }
 .nav-item:hover { background: rgba(255,255,255,.055); color: #eff4fc; }
 .nav-item-active { background: #253854; color: #f3f7fd; box-shadow: inset 2px 0 0 #72a8fa; }

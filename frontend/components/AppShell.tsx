@@ -5,83 +5,250 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   ArrowRight,
+  Bug,
+  Check,
   ChevronRight,
   CircleHelp,
   Database,
+  FileBarChart,
+  GitBranch,
   LayoutDashboard,
   LockKeyhole,
   Menu,
   MoreHorizontal,
+  Radar,
+  ScanLine,
+  Settings2,
   Shield,
+  ShieldCheck,
   X,
+  type LucideIcon,
 } from "lucide-react";
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 
 interface NavItem {
-  href: string;
   label: string;
-  icon: typeof LayoutDashboard;
-  muted?: boolean;
+  href?: string;
+  status?: "implemented" | "planned";
 }
 
-const WORKSPACE_NAV: NavItem[] = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/assets", label: "Asset inventory", icon: Database },
-  { href: "/assessments", label: "Assessments", icon: Activity },
+interface NavSection {
+  title: string;
+  icon: LucideIcon;
+  items: NavItem[];
+}
+
+const MENU_SECTIONS: NavSection[] = [
+  {
+    title: "Dashboard",
+    icon: LayoutDashboard,
+    items: [
+      { href: "/", label: "Overview", status: "implemented" },
+      { label: "Security Posture" },
+      { label: "Risk Analytics" },
+    ],
+  },
+  {
+    title: "Attack Surface",
+    icon: Radar,
+    items: [
+      { href: "/assets/web-applications", label: "Web Applications", status: "implemented" },
+      { label: "Domains & Subdomains" },
+      { label: "API Inventory" },
+      { label: "Technologies" },
+      { href: "/assets/discovery", label: "Discovery", status: "planned" },
+      { href: "/assets", label: "Asset Inventory", status: "implemented" },
+    ],
+  },
+  {
+    title: "Scanning",
+    icon: ScanLine,
+    items: [
+      { label: "All Scans" },
+      { label: "New Scan" },
+      { label: "Scheduled Scans" },
+      { label: "Authenticated Scans" },
+      { label: "Scan Profiles" },
+      { href: "/assessments", label: "Authorization Requests", status: "implemented" },
+      { label: "Scan History" },
+    ],
+  },
+  {
+    title: "Vulnerabilities",
+    icon: Bug,
+    items: [
+      { href: "/findings", label: "All Findings", status: "planned" },
+      { label: "Critical" },
+      { label: "High" },
+      { label: "Medium" },
+      { label: "Low" },
+      { label: "OWASP Top 10" },
+      { label: "API Vulnerabilities" },
+      { label: "False Positives" },
+    ],
+  },
+  {
+    title: "Risk Management",
+    icon: ShieldCheck,
+    items: [
+      { label: "Risk Overview" },
+      { label: "Risk Prioritization" },
+      { label: "Business Impact" },
+      { label: "Accepted Risks" },
+    ],
+  },
+  {
+    title: "Remediation",
+    icon: Check,
+    items: [
+      { href: "/remediation", label: "Remediation Tasks", status: "planned" },
+      { label: "Assigned to Me" },
+      { label: "In Progress" },
+      { label: "Pending Verification" },
+      { label: "Resolved" },
+      { label: "SLA Tracking" },
+    ],
+  },
+  {
+    title: "Verification",
+    icon: Shield,
+    items: [
+      { label: "Retest Queue" },
+      { label: "Verification Results" },
+      { label: "Reopened Findings" },
+    ],
+  },
+  {
+    title: "Reports",
+    icon: FileBarChart,
+    items: [
+      { label: "Executive Reports" },
+      { label: "Technical Reports" },
+      { label: "OWASP Reports" },
+      { label: "Compliance Reports" },
+    ],
+  },
+  {
+    title: "Integrations",
+    icon: GitBranch,
+    items: [
+      { label: "GitHub" },
+      { label: "GitLab" },
+      { label: "Jira" },
+      { label: "Azure DevOps" },
+      { label: "Wazuh" },
+      { label: "API & Webhooks" },
+    ],
+  },
+  {
+    title: "Administration",
+    icon: Settings2,
+    items: [
+      { label: "Users & Roles" },
+      { label: "Teams" },
+      { label: "Scan Credentials" },
+      { label: "Notifications" },
+      { label: "Audit Logs" },
+      { label: "System Settings" },
+    ],
+  },
 ];
 
 const BREADCRUMBS: Record<string, string> = {
   "/": "Overview",
-  "/assets": "Assets",
-  "/assessments": "Assessments",
+  "/assets": "Asset Inventory",
+  "/assets/servers": "Servers",
+  "/assets/workstations": "Workstations",
+  "/assets/network-devices": "Network devices",
+  "/assets/cloud": "Cloud assets",
+  "/assets/web-applications": "Web Applications",
+  "/assets/discovery": "Discovery",
+  "/assets/groups": "Asset Groups",
+  "/assessments": "Authorization Requests",
+  "/findings": "All Findings",
+  "/remediation": "Remediation Tasks",
 };
 
 function isActive(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
-}
-
-function NavItemLink({ item, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate: () => void }) {
-  const active = isActive(pathname, item.href);
-  const classes = [
-    "nav-item",
-    active ? "nav-item-active" : "",
-    !active && item.muted ? "nav-item-muted" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return (
-    <Link className={classes} href={item.href} onClick={onNavigate}>
-      <item.icon size={17} />
-      <span>{item.label}</span>
-    </Link>
-  );
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({ Dashboard: true });
   const closeNav = () => setMobileNavOpen(false);
   const breadcrumb = BREADCRUMBS[pathname] ?? "Overview";
+
+  useEffect(() => {
+    const activeSection = MENU_SECTIONS.find((section) =>
+      section.items.some((item) => item.href && isActive(pathname, item.href)),
+    );
+    if (activeSection) {
+      setExpandedSections((current) => ({ ...current, [activeSection.title]: true }));
+    }
+  }, [pathname]);
+
+  function toggleSection(title: string) {
+    setExpandedSections((current) => ({ ...current, [title]: !current[title] }));
+  }
 
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNavOpen ? "sidebar-open" : ""}`}>
         <div className="brand-lockup">
           <div className="brand-mark"><Shield size={22} strokeWidth={2.25} /></div>
-          <div className="brand-copy"><strong>ARIBA <span>SECURITY</span></strong><small>VULNERABILITY MANAGER</small></div>
+          <div className="brand-copy"><strong>ARIBA <span>WEB SECURITY</span></strong><small>VULNERABILITY PLATFORM</small></div>
           <button className="mobile-close icon-button" aria-label="Close navigation" onClick={closeNav}><X size={18} /></button>
         </div>
 
         <div className="workspace-switcher">
           <div className="workspace-avatar">A</div>
-          <div className="workspace-copy"><strong>AVM Workspace</strong><span>Development workspace</span></div>
+          <div className="workspace-copy"><strong>ARIBA WEB SECURITY</strong><span>Development workspace</span></div>
         </div>
 
         <nav className="primary-nav" aria-label="Main navigation">
-          <p className="nav-label">MENU</p>
-          {WORKSPACE_NAV.map((item) => (
-            <NavItemLink key={item.href} item={item} pathname={pathname} onNavigate={closeNav} />
-          ))}
+          <p className="nav-label">SECURITY WORKSPACE</p>
+          {MENU_SECTIONS.map((section) => {
+            const expanded = Boolean(expandedSections[section.title]);
+            const SectionIcon = section.icon;
+            const hasActiveItem = section.items.some((item) => item.href && isActive(pathname, item.href));
+
+            return (
+              <div className="nav-section" key={section.title}>
+                <button
+                  className={`nav-section-trigger ${hasActiveItem ? "nav-section-active" : ""}`}
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => toggleSection(section.title)}
+                >
+                  <SectionIcon size={16} />
+                  <span>{section.title}</span>
+                  <ChevronRight className={`nav-section-chevron ${expanded ? "nav-section-chevron-open" : ""}`} size={14} />
+                </button>
+                {expanded && (
+                  <div className="nav-submenu">
+                    {section.items.map((item) => {
+                      const active = Boolean(item.href && isActive(pathname, item.href));
+                      const itemClass = `nav-subitem ${active ? "nav-subitem-active" : ""} ${item.status === "planned" ? "nav-subitem-planned" : ""}`;
+                      const badge = item.status === "implemented" ? null : item.status === "planned" ? "Planned" : "Soon";
+                      return item.href ? (
+                        <Link className={itemClass} href={item.href} key={item.label} onClick={closeNav}>
+                          <span>{item.label}</span>
+                          {badge && <span className="nav-item-planned-badge">{badge}</span>}
+                        </Link>
+                      ) : (
+                        <span className={`${itemClass} nav-subitem-disabled`} key={item.label} aria-disabled="true" title="Menu item only — implementation is not available yet">
+                          <span>{item.label}</span>
+                          <span className="nav-item-planned-badge">Soon</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="sidebar-bottom">
@@ -108,7 +275,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <div className="page-content">
           {children}
           <footer className="page-footer">
-            <span>© 2026 Ariba Security Operations</span>
+            <span>© 2026 Ariba Web Security</span>
             <span><i className="footer-status" /> Development environment · <a href="/api/docs/" target="_blank" rel="noreferrer">API reference</a></span>
           </footer>
         </div>

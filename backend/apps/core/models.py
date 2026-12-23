@@ -56,6 +56,8 @@ class TenantMembership(models.Model):
 class Asset(models.Model):
     class AssetType(models.TextChoices):
         SERVER = "server", "Server"
+        WORKSTATION = "workstation", "Workstation"
+        NETWORK_DEVICE = "network_device", "Network device"
         WEB_APPLICATION = "web_application", "Web application"
         CLOUD_RESOURCE = "cloud_resource", "Cloud resource"
         CONTAINER_IMAGE = "container_image", "Container image"

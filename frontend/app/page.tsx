@@ -44,7 +44,7 @@ export default function OverviewPage() {
 
       <section className="inventory-panel">
         <div className="panel-heading">
-          <div><h2>Available modules</h2><p>Current workspace areas. More navigation will be added after menu review.</p></div>
+          <div><h2>Available modules</h2><p>Working areas are open; planned menu items are clearly marked until their features ship.</p></div>
           <span className="panel-badge">V1</span>
         </div>
         <div className="table-scroll">

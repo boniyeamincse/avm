@@ -1,5 +1,7 @@
 export type AssetType =
   | "server"
+  | "workstation"
+  | "network_device"
   | "web_application"
   | "cloud_resource"
   | "container_image"

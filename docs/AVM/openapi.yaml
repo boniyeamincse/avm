@@ -824,6 +824,8 @@ components:
     AssetTypeEnum:
       enum:
       - server
+      - workstation
+      - network_device
       - web_application
       - cloud_resource
       - container_image
@@ -831,6 +833,8 @@ components:
       type: string
       description: |-
         * `server` - Server
+        * `workstation` - Workstation
+        * `network_device` - Network device
         * `web_application` - Web application
         * `cloud_resource` - Cloud resource
         * `container_image` - Container image
