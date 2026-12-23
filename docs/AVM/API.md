@@ -28,11 +28,11 @@ The paths below are copied from the original project idea. Release mapping is in
 | `POST` | `/api/v1/scans/{id}/cancel/` | Cancel a scan | V1 | Proposed only; not implemented |
 | `GET` | `/api/v1/findings/` | List vulnerability findings | V1 | Implemented and covered by tests |
 | `GET` | `/api/v1/vulnerabilities/` | List vulnerability records | V1.1 candidate | Proposed only; not implemented |
-| `POST` | `/api/v1/remediations/` | Create a remediation record | V1 | Proposed only; not implemented |
+| `POST` | `/api/v1/remediations/` | Create a remediation record | V1 | Implemented and covered by tests |
 | `GET` | `/api/v1/reports/` | Access reports | V1.1 candidate | Proposed only; not implemented |
 | `GET` | `/api/v1/integrations/` | Read integration status | V1.2 candidate | Proposed only; not implemented |
 
-**Count:** 11 operations in the original proposal; three routes (assets create/list, findings list) are implemented and tested. Release assignments are inferred from the current product roadmap and require approval.
+**Count:** 11 operations in the original proposal; four routes (assets create/list, findings list, remediations create) are implemented and tested. Release assignments are inferred from the current product roadmap and require approval.
 
 ## 3. Implemented API contracts
 
@@ -69,7 +69,7 @@ The paths below are copied from the original project idea. Release mapping is in
 |:---|:---|:---:|:---|
 | `name` | string | Yes | Maximum 160 characters |
 | `identifier` | string | Yes | Trimmed; maximum 512 characters; case-insensitive unique within a tenant |
-| `asset_type` | string enum | Yes | `server`, `web_application`, `cloud_resource`, `container_image`, `other` |
+| `asset_type` | string enum | Yes | `server`, `workstation`, `network_device`, `web_application`, `cloud_resource`, `container_image`, `other` |
 | `criticality` | string enum | No | `low`, `medium`, `high`, `critical`; defaults to `medium` |
 | `owner` | integer user ID or `null` | No | If supplied, user must have an active membership in this tenant |
 | `is_active` | boolean | No | Defaults to `true`; can be set false to retire an asset |
@@ -150,11 +150,59 @@ Membership administration and audit access are tenant-scoped. The API does not e
 
 Membership JSON fields: `user` (existing user ID, required on create), `username` (response only), `role` (`admin`, `analyst`, `asset_owner`, `auditor`), and `is_active` (defaults true). The server assigns tenant and membership ID. The user cannot be changed after creation. Duplicate tenant/user membership is rejected. The last active tenant administrator cannot be demoted or deactivated; an administrator must remain active.
 
-The audit serializer is read-only. Event records contain `actor_id`, action, object type/ID, safe metadata, and timestamp. Current action names include `asset.created`, `asset.updated`, `membership.created`, `membership.updated`, `authorization.requested`, `authorization.approved`, `authorization.rejected`, and `authorization.revoked`. Metadata records changed field names or non-sensitive role/status details; it does not store raw scope lists, credentials, or evidence contents. Mutations and their corresponding audit writes are in the same database transaction. Tenant/user deletion is protected while audit records refer to them.
+The audit serializer is read-only. Event records contain `actor_id`, action, object type/ID, safe metadata, and timestamp. Current action names include `asset.created`, `asset.updated`, `membership.created`, `membership.updated`, `authorization.requested`, `authorization.approved`, `authorization.rejected`, `authorization.revoked`, and `finding.updated`. Metadata records changed field names or non-sensitive role/status details; it does not store raw scope lists, credentials, or evidence contents. Mutations and their corresponding audit writes are in the same database transaction. Tenant/user deletion is protected while audit records refer to them.
 
 For initial setup only, a Django superuser can create a tenant and its first membership through the superuser-only admin. Membership edits and asset changes otherwise go through the audited API; audit and authorization event admin pages are read-only.
 
 Membership/audit errors: invalid user/role, duplicate membership, or last-admin removal returns `400`; non-admin membership management and analyst audit reads return `403`; cross-tenant objects are hidden as `404`; unsupported mutation methods on audit records return `405`.
+
+### Findings triage API
+
+Implemented in `DEV-012`. Findings enter through future assessment intake (not exposed while scanning is gated by `DEC-003`); this API provides tenant-scoped listing, detail inspection, and controlled manual triage updates.
+
+| Method and path | Behavior | Access |
+|:---|:---|:---|
+| `GET /api/v1/findings/` | List tenant-scoped findings; page size 50; filters: `status`, `severity`, `asset` | Any active tenant member |
+| `GET /api/v1/findings/{id}/` | Read one finding in the active tenant; foreign-tenant IDs return `404` | Any active tenant member |
+| `PATCH /api/v1/findings/{id}/` | Update `status`, `assigned_to`, or `resolution_note`; writes `finding.updated` audit event with `changed_fields` | `admin`/`analyst` for any finding; `asset_owner` only for findings on owned assets; `auditor` is read-only |
+| `POST`, `PUT`, `DELETE` | Not supported | `405 Method Not Allowed` |
+
+#### Finding fields and rules
+
+- **Read-only provenance fields:** `id`, `asset`, `title`, `description`, `source_severity` (`critical`, `high`, `medium`, `low`, `info`), `source_confidence` (`high`, `medium`, `low`), `source`, `source_ref`, `created_at`, `updated_at`.
+- **Writable triage fields:** `status`, `assigned_to` (nullable user ID; must have an active membership in the tenant), `resolution_note` (trimmed string).
+- **Enforced status transitions** (no `verified` status in V1):
+  - `new` → `triaged`, `false_positive`
+  - `triaged` → `assigned`, `in_progress`, `false_positive`
+  - `assigned` → `in_progress`, `triaged`, `false_positive`
+  - `in_progress` → `resolved`, `triaged`, `false_positive`
+  - `resolved` → `triaged` (reopen)
+  - `false_positive` → `triaged` (reopen)
+- **Closing rule:** moving to `resolved` or `false_positive` requires a non-empty `resolution_note`.
+
+### Manual remediation API
+
+Implemented in `DEV-013`. Remediations track manual follow-up work linked to a tenant finding. Automated SLA calculation and rescan verification remain V1.1 scope; there is no `verified` status in V1.
+
+| Method and path | Behavior | Access |
+|:---|:---|:---|
+| `GET /api/v1/remediations/` | List tenant-scoped remediations; page size 50; filters: `status`, `finding` (UUID), `assigned_to` (user ID) | Any active tenant member |
+| `POST /api/v1/remediations/` | Create a remediation task starting at `open`; writes `remediation.created` audit event | Tenant `admin` or `analyst` |
+| `GET /api/v1/remediations/{id}/` | Read one remediation in the active tenant; foreign-tenant IDs return `404` | Any active tenant member |
+| `PATCH /api/v1/remediations/{id}/` | Update `title`, `description`, `status`, `assigned_to`, `due_date`, or `resolution_note`; writes `remediation.updated` audit event with `changed_fields` | `admin`/`analyst` for any remediation; `asset_owner` only for remediations on owned assets; `auditor` is read-only |
+| `PUT`, `DELETE` | Not supported | `405 Method Not Allowed` |
+
+#### Remediation fields and rules
+
+- **Read-only fields:** `id`, `created_by`, `created_at`, `updated_at`; `finding` is immutable after creation.
+- **Writable fields:** `finding` (UUID in same tenant, required on create), `title` (trimmed, max 200 chars), `description`, `status`, `assigned_to` (nullable active tenant member), `due_date` (optional manual date), `resolution_note` (trimmed string).
+- **Enforced status transitions** (new tasks must start at `open`; no `verified` status in V1):
+  - `open` → `in_progress`, `resolved`, `accepted_risk`, `exception`
+  - `in_progress` → `open`, `resolved`, `accepted_risk`, `exception`
+  - `resolved` → `open`, `in_progress` (reopen)
+  - `accepted_risk` → `open` (reopen)
+  - `exception` → `open` (reopen)
+- **Closing rule:** moving to `resolved`, `accepted_risk`, or `exception` requires a non-empty `resolution_note`.
 
 ## 4. Remaining cross-cutting contract requirements
 
@@ -200,13 +248,13 @@ The original route list is not sufficient to complete the V1 journeys in the PRD
 | List allowed scan profiles | `GET /api/v1/scan-profiles/` | The UI must select only server-approved profiles; client-supplied arbitrary scanner options are not allowed. | Inferred; profile ownership TBD |
 | Inspect job and run state | `GET /api/v1/scans/{scan_id}/`, `GET /api/v1/scans/{scan_id}/runs/`, `GET /api/v1/scans/{scan_id}/runs/{run_id}/` | Users need job/run state and safe failure details after create/start/cancel. | Inferred; decide whether `id` is a job or run ID |
 | Read/update a finding | `GET /api/v1/findings/{finding_id}/`, `PATCH /api/v1/findings/{finding_id}/` | V1 triage, assignment, disposition, and resolution notes need detail and controlled updates. | Implemented; status transitions and resolution-note rules enforced; no create endpoint (intake only) |
-| List/read/update remediation | `GET /api/v1/remediations/`, `GET /api/v1/remediations/{remediation_id}/`, `PATCH /api/v1/remediations/{remediation_id}/` | V1 supports manual assignment/status and resolution notes; verification remains V1.1. | Inferred; fields and permissions TBD |
+| List/read/update remediation | `GET /api/v1/remediations/`, `GET /api/v1/remediations/{remediation_id}/`, `PATCH /api/v1/remediations/{remediation_id}/` | V1 supports manual assignment/status and resolution notes; verification remains V1.1. | Implemented (`DEV-013`); `POST` also supported; no `verified` status or automated SLA |
 
 The candidate paths use the existing `/api/v1/` convention but remain subject to resource-model review. The initial backend uses Django sessions and exposes no API login endpoint. When OIDC is selected, decide whether authentication remains at a reverse proxy/identity gateway or whether AVM needs explicit callback/session endpoints.
 
 ### Release placement requiring confirmation
 
-- V1: assets, authorization/scope review, membership administration, tenant-scoped audit reads, and finding triage are implemented; scan jobs/runs and manual remediation APIs remain to be implemented.
+- V1: assets, authorization/scope review, membership administration, tenant-scoped audit reads, finding triage, and manual remediation are implemented; scan jobs/runs remain to be implemented.
 - V1.1 candidate: vulnerability-intelligence query, reports, risk-priority details, recommended fix guidance, severity-based SLA due dates, and verification operations.
 - V1.2 candidate: Wazuh and other connector management/status operations. A generic integration-status route should not imply that every provider is available in V1.
 

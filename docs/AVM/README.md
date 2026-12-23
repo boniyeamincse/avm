@@ -5,7 +5,7 @@
 > **Status:** Planning draft; not an approved implementation or production runbook.
 > **Last updated:** 2026-12-23
 
-The source idea remains in [docs/idea.md](../idea.md). This folder turns that idea into a reviewable product baseline and an initial V1 delivery package. No application source code, customer research, deployment, or production configuration was present during this documentation pass.
+The source idea remains in [docs/idea.md](../idea.md). This folder turns that idea into a reviewable product baseline and an initial V1 delivery package. Initial V1 backend and frontend slices have since been implemented; see [DEV_TASKS.md](../../DEV_TASKS.md) for current implementation evidence and status.
 
 ## Product baseline
 
@@ -44,7 +44,7 @@ The documents in [其他/](其他/) are working handoff templates. They are inte
 
 - **Confirmed from source:** the original idea proposes a hybrid vulnerability-management platform, a Python/Django API, React/TypeScript UI, PostgreSQL, asynchronous scanner workers, external intelligence feeds, Wazuh integration, and authorized-scope controls. See [docs/idea.md](../idea.md).
 - **Assumption:** modular monolith control plane with isolated, asynchronous scanner workers is the initial design direction.
-- **待确认:** target customer interviews, legal/commercial model, tenant isolation requirements, hosting model, supported scan profiles, team capacity, release dates, budget, SLAs, and data-retention requirements.
+- **To confirm:** target customer interviews, legal/commercial model, tenant isolation requirements, hosting model, supported scan profiles, team capacity, release dates, budget, SLAs, and data-retention requirements.
 - External market sizing and pricing are not asserted without sourced research. Tool/license compatibility must be rechecked before a commercial release.
 
 ## Language policy

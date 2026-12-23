@@ -41,7 +41,7 @@
 | DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `PLANNED` | Keep separate from V1 source severity; version feeds/policies; show rationale; test remediation verification and exceptions. |
 | DEV-011 | Run local API docs without Docker | P1 | `DONE` | Debug mode uses SQLite; start Django locally and open Swagger/OpenAPI without login; API data routes retain authentication. Both docs endpoints returned HTTP 200. Commit `8d0f0e2`. |
 | DEV-012 | Findings API with triage and assignment | P0 | `DONE` | Tenant-scoped finding list/detail/PATCH; source severity, confidence, and provenance read-only; enforced triage status transitions, assignment (active tenant member only), resolution note required on close, reopen path; no scan execution and no "verified" status. 45 backend tests pass, OpenAPI regenerated, API.md evidence synced. Commit `e76cc56`. |
-| DEV-013 | Manual remediation API | P1 | `NEXT` | Depends on DEV-012. Remediation list/detail/update with manual assignment, status transitions, and resolution note; verification remains V1.1 and must not be implied. |
+| DEV-013 | Manual remediation API | P1 | `DONE` | Depends on DEV-012. Remediation list/create/detail/PATCH with manual assignment (active tenant member only), enforced status transitions, required resolution note on close, optional manual due_date, reopen path, audit events, and OpenAPI regen; no "verified" status and no automated SLA calculation in V1. 59 backend tests pass. |
 | DEV-014 | Asset Management module and 10-section product navigation | P1 | `DONE` | Typed asset views (servers, workstations, network devices, cloud, web applications), discovery/groups placeholders, workstation/network_device backend types with migration and OpenAPI regen, 10-section collapsible nav with Soon badges, full breadcrumbs. 31 backend tests, tsc, and next build pass. Commits `9efa159`, `f9f31f2`. |
 
 ## Decision log
@@ -216,3 +216,27 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** 45 backend tests pass; `spectacular --validate` passes and the regenerated contract matches the checked-in artifact.
 - **Commit:** `e76cc56`
 - **Decisions/blockers:** No create endpoint (findings enter via assessment intake once scanning is approved under DEC-003); verification status remains V1.1 per DEV-010.
+
+### 2026-12-23 — Manual remediation API (DEV-013)
+
+- **Task IDs:** DEV-013
+- **Contributor:** Antigravity
+- **AI model:** Gemini Helium (Medium)
+- **Changes:** Added the Remediation model (linked to Finding, manual due_date, enforced status transitions, required resolution note on resolved/accepted_risk/exception, reopen path, no "verified" status in V1) with migration 0006; RemediationSerializer (finding immutable after create, active-tenant-member assignee check, new tasks must start as open); RemediationRolePermission (members read, admin/analyst create & update, asset owner updates remediations for owned assets); RemediationViewSet with tenant-scoped list/create/detail/PATCH, validated status/finding/assigned_to filters, and remediation.created/remediation.updated audit events; registered router with OpenAPI operation IDs; 14 new tests; regenerated OpenAPI and synced API.md.
+- **Files/areas:** `backend/apps/core/` (models, migrations, serializers, permissions, views, urls, tests), `docs/AVM/openapi.yaml`, `docs/AVM/API.md`, `DEV_TASKS.md`
+- **Validation:** 59 backend tests pass (0.869s); Django system check clean; `spectacular --validate` passes and updated `docs/AVM/openapi.yaml`.
+- **Commit:** not committed
+- **Decisions/blockers:** Automated SLA calculation and rescan verification remain V1.1 per DEV-010.
+
+### 2026-12-23 — Connect /findings and /remediation UI to real APIs
+
+- **Task IDs:** DEV-012, DEV-013
+- **Contributor:** Antigravity
+- **AI model:** Gemini Helium (Medium)
+- **Changes:** Added Finding and Remediation types and API client helpers to `frontend/lib/api.ts`; replaced `/findings` and `/remediation` placeholders with tenant-scoped Next.js pages featuring filters, pagination, triage/update modals enforcing status transitions and resolution notes, and task creation for remediations; marked both routes as implemented in `AppShell.tsx` (and removed unused `Activity`/`Database` imports); added both modules to the Overview table.
+- **Files/areas:** `frontend/lib/api.ts`, `frontend/app/findings/page.tsx`, `frontend/app/remediation/page.tsx`, `frontend/components/AppShell.tsx`, `frontend/app/page.tsx`, `DEV_TASKS.md`
+- **Validation:** `npm run lint` (`tsc --noEmit`) passed; `npm run build` passed (16/16 static routes).
+- **Commit:** not committed
+- **Decisions/blockers:** Findings intake remains gated on DEC-003/DEV-009; automated SLA tiers and rescan verification remain V1.1 (DEV-010).
+
+
