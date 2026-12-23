@@ -19,6 +19,7 @@ The source idea remains in [docs/idea.md](../idea.md). This folder turns that id
 8. [System architecture](8、Ariba-Vulnerability-Manager-Architecture.md)
 9. [Visual and interaction DNA](9、Ariba Vulnerability Manager-视觉与交互DNA规范.md)
 10. [Feature menu and release mapping](10、Ariba Vulnerability Manager-功能菜单与版本规划.md)
+11. [Product architecture and two-layer plan](11、Ariba Vulnerability Manager-产品架构与双层规划.md) — management review pack: target 10-module IA, Infrastructure VM vs Web App & API Security split, release mapping, implementation status, open decisions
 
 ## V1 delivery package
 
@@ -52,7 +53,7 @@ English is the canonical language for the planning documents in this set. Bangla
 
 ## Reading order
 
-Read product documents 1–10 in sequence, then V1 documents 1–7. Record decisions and replace assumptions only after an accountable owner approves evidence. See [technical and feasibility analysis](4、Ariba Vulnerability Manager-技术与可行性分析.md) for the initial validation gates.
+Read product documents 1–11 in sequence (management reviewers can start at [document 11](11、Ariba Vulnerability Manager-产品架构与双层规划.md) for the summary), then V1 documents 1–7. Record decisions and replace assumptions only after an accountable owner approves evidence. See [technical and feasibility analysis](4、Ariba Vulnerability Manager-技术与可行性分析.md) for the initial validation gates.
 
 ---
 
