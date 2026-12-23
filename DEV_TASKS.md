@@ -158,3 +158,14 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** Django system check passed; 28 tests passed; migration check passed; Swagger UI and OpenAPI schema both returned HTTP 200 locally.
 - **Commit:** `8d0f0e2`.
 - **Decisions/blockers:** Development server is running at `http://127.0.0.1:8000/`; stop the process with Ctrl+C in its terminal when finished.
+
+### 2026-12-23 — Gate asset writes on an authenticated tenant session
+
+- **Task IDs:** DEV-007
+- **Contributor:** GitHub Copilot (VS Code coding agent)
+- **AI model:** GPT-6 Luna
+- **Changes:** Disabled asset-create entry points until the tenant inventory request succeeds; this avoids presenting an available write action to unauthenticated users.
+- **Files/areas:** `frontend/app/assets/page.tsx`
+- **Validation:** Frontend lint/build passed; browser confirms session prompt, no runtime crash, and disabled create action without a session.
+- **Commit:** `c66e8e8`.
+- **Decisions/blockers:** API continues to enforce authentication and tenant permissions server-side; this is only a usability guard.

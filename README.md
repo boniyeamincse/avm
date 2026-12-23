@@ -6,11 +6,31 @@ See [DEV_TASKS.md](DEV_TASKS.md) for implementation status, next tasks, open dec
 
 ## What it looks like
 
-![AVM asset inventory dashboard](images/avm-assets-desktop.png)
+The workspace is a Next.js UI in front of the Django API. Everything is scoped to one tenant at a time, and scanning stays disabled — assessments are authorization records only.
 
-The workspace UI above shows the **asset inventory** screen: summary cards (total, active, and critical assets plus API session state), a tenant selector, search and filters, and the registered-assets table. In the screenshot the user is not signed in yet, so the table shows the **session-required** state with a link to the local Django sign-in — after signing in with an active tenant membership, the same screen lists that tenant's assets and offers **Add asset** / edit actions.
+**Overview** — which modules are available today and which are still planned:
 
-Other routes in the same shell: `/assessments` (authorization request and review workflow), plus placeholder pages for findings, remediation, integrations, and settings.
+![Workspace overview showing module status and the assessment workflow](images/avm-overview-desktop.png)
+
+**Asset inventory** — summary cards, tenant selector, search/filters, and the registered-assets table. The screenshot shows the signed-out state; after signing in with an active tenant membership the same screen lists that tenant's assets with **Add asset** / edit actions:
+
+![Asset inventory dashboard with metrics and session-required state](images/avm-assets-desktop.png)
+
+**Assessments** — authorization requests with pending/approved counts, an explicit "Scan execution: Disabled" safety card, the request/review table, and the API-enforced review rules (explicit scope, no self-approval):
+
+![Assessments screen with authorization request metrics and review rules](images/avm-assessments-desktop.png)
+
+The same screen with the review rules panel (signed-out state — the table shows the session-required prompt until you sign in):
+
+![Assessments screen showing session-required state and enforced review rules](images/dashboard.png)
+
+The layout is responsive — the same screens on a mobile viewport:
+
+| Asset inventory (mobile) | Assessments (mobile) |
+|:---:|:---:|
+| ![Asset inventory on mobile](images/avm-assets-mobile.png) | ![Assessments on mobile](images/avm-assessments-mobile.png) |
+
+Other routes in the same shell: `/findings`, `/remediation`, `/integrations`, and `/settings` are honest placeholder pages until their backing features are built.
 
 ## Current implementation step
 
