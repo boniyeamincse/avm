@@ -1,9 +1,12 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.urls import reverse
+from django.test import override_settings
+from django.urls import resolve, reverse
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.permissions import AllowAny
 from rest_framework.test import APITestCase
 
 from .models import (
@@ -582,18 +585,15 @@ class MembershipAndAuditApiTests(APITestCase):
         self.assertEqual(event.action, "test.action")
 
 
+@override_settings(DEBUG=True)
 class OpenApiSchemaTests(APITestCase):
-    def setUp(self):
-        self.staff_user = User.objects.create_user(
-            username="schema-admin",
-            is_staff=True,
-        )
-        self.client.force_authenticate(self.staff_user)
-
     def test_schema_is_versioned_and_lists_only_implemented_v1_routes(self):
+        self.assertTrue(settings.DEBUG)
+        schema_view_class = resolve(reverse("schema")).func.view_class
+        self.assertIsInstance(schema_view_class().get_permissions()[0], AllowAny)
         response = self.client.get(reverse("schema"), {"format": "json"})
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         schema = response.json()
         self.assertEqual(schema["openapi"], "3.0.3")
         self.assertEqual(schema["info"]["version"], "1.0.0")
@@ -616,3 +616,9 @@ class OpenApiSchemaTests(APITestCase):
         parameter_names = {parameter["name"] for parameter in asset_create["parameters"]}
         self.assertIn("X-Tenant-ID", parameter_names)
         self.assertIn("X-CSRFToken", parameter_names)
+
+    def test_swagger_ui_is_available_in_debug_development(self):
+        response = self.client.get(reverse("swagger-ui"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertIn("swagger-ui", response.content.decode("utf-8").lower())

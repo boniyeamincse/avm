@@ -12,7 +12,7 @@ The repository contains a Django REST backend slice for tenant membership, asset
 
 The implemented backend uses Django REST Framework `SessionAuthentication`, authenticated-user permissions, and active tenant memberships. OIDC is not integrated. See the [V1 PRD](V1/5、Ariba Vulnerability Manager-PRD文档-V1.md) and [system architecture](8、Ariba-Vulnerability-Manager-Architecture.md).
 
-The schema and Swagger UI are staff-only at `/api/schema/` and `/api/docs/`. Regenerate the checked-in contract from the `backend/` directory with `python manage.py spectacular --settings=config.test_settings --file ../docs/AVM/openapi.yaml --validate`. CI generates to a temporary file and fails if it differs from the checked-in artifact.
+With `DJANGO_DEBUG=true`, the read-only schema and Swagger UI are available without login at `/api/schema/` and `/api/docs/` for local development. In non-debug environments, staff authentication is required. Regenerate the checked-in contract from the `backend/` directory with `python manage.py spectacular --settings=config.test_settings --file ../docs/AVM/openapi.yaml --validate`. CI generates to a temporary file and fails if it differs from the checked-in artifact.
 
 ## 2. Original idea endpoint inventory
 

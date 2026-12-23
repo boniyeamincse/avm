@@ -39,6 +39,7 @@
 | DEV-008 | Versioned OpenAPI contract for implemented APIs | P1 | `DONE` | Generated OpenAPI 3.0.3 from implemented routes/serializers; schema route/operation test and CI drift validation pass. Commit `b609eff`. |
 | DEV-009 | Safe scan-job orchestration and lab-only adapter | P0 | `BLOCKED` | Requires DEV-004, explicit lab authorization, scanner/tool/license selection, threat review, worker isolation and egress/resource controls. Never scan an unapproved target. |
 | DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `PLANNED` | Keep separate from V1 source severity; version feeds/policies; show rationale; test remediation verification and exceptions. |
+| DEV-011 | Run local API docs without Docker | P1 | `DONE` | Debug mode uses SQLite; start Django locally and open Swagger/OpenAPI without login; API data routes retain authentication. Both docs endpoints returned HTTP 200. |
 
 ## Decision log
 
@@ -135,3 +136,14 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** Django check passed; 27 tests passed; migration drift check passed; schema validation and generated-file diff passed; workflow YAML parsed; 27 Markdown links checked with no broken links.
 - **Commit:** `b609eff`
 - **Decisions/blockers:** OIDC and scan execution remain out of contract until their blocked decisions/acceptance gates are resolved.
+
+### 2026-12-23 — Run local API and Swagger docs without Docker
+
+- **Task IDs:** DEV-011
+- **Contributor:** GitHub Copilot (VS Code coding agent)
+- **AI model:** GPT-6 Luna
+- **Changes:** Enabled anonymous read-only schema/Swagger access only in `DEBUG=true`, kept non-debug access staff-only, documented a SQLite-based local run flow, and started the development server.
+- **Files/areas:** `backend/config/urls.py`, `backend/apps/core/tests.py`, `README.md`
+- **Validation:** Django system check passed; 28 tests passed; migration check passed; Swagger UI and OpenAPI schema both returned HTTP 200 locally.
+- **Commit:** Pending.
+- **Decisions/blockers:** Development server is running at `http://127.0.0.1:8000/`; stop the process with Ctrl+C in its terminal when finished.
