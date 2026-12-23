@@ -25,6 +25,20 @@ const MODULES = [
     stateClass: "asset-status-active",
     note: "Request and review assessment authorization with explicit scope.",
   },
+  {
+    href: "/findings",
+    name: "Findings",
+    state: "Available",
+    stateClass: "asset-status-active",
+    note: "Triage tenant-scoped findings with immutable source provenance.",
+  },
+  {
+    href: "/remediation",
+    name: "Remediation",
+    state: "Available",
+    stateClass: "asset-status-active",
+    note: "Create and track manual remediation tasks linked to findings.",
+  },
 ];
 
 export default function OverviewPage() {

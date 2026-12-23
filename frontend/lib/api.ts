@@ -196,3 +196,145 @@ export async function decideAuthorization(
     body: JSON.stringify({ reason }),
   });
 }
+
+export type FindingStatus =
+  | "new"
+  | "triaged"
+  | "assigned"
+  | "in_progress"
+  | "resolved"
+  | "false_positive";
+
+export type FindingSeverity = "critical" | "high" | "medium" | "low" | "info";
+
+export type FindingConfidence = "high" | "medium" | "low";
+
+export interface Finding {
+  id: string;
+  asset: string;
+  title: string;
+  description: string;
+  source_severity: FindingSeverity;
+  source_confidence: FindingConfidence;
+  source: string;
+  source_ref: string;
+  status: FindingStatus;
+  assigned_to: number | null;
+  resolution_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FindingUpdateInput {
+  status?: FindingStatus;
+  assigned_to?: number | null;
+  resolution_note?: string;
+}
+
+export async function fetchFindings(
+  tenantId?: string,
+  page = 1,
+  filters?: { status?: string; severity?: string; asset?: string },
+): Promise<Page<Finding>> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (filters?.status) params.set("status", filters.status);
+  if (filters?.severity) params.set("severity", filters.severity);
+  if (filters?.asset) params.set("asset", filters.asset);
+  const headers = tenantId ? { "X-Tenant-ID": tenantId } : undefined;
+  return request<Page<Finding>>(`/api/v1/findings/?${params.toString()}`, { headers });
+}
+
+export async function updateFinding(
+  id: string,
+  input: FindingUpdateInput,
+  csrfToken: string,
+  tenantId?: string,
+): Promise<Finding> {
+  const headers: Record<string, string> = { "X-CSRFToken": csrfToken };
+  if (tenantId) headers["X-Tenant-ID"] = tenantId;
+  return request<Finding>(`/api/v1/findings/${id}/`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(input),
+  });
+}
+
+export type RemediationStatus =
+  | "open"
+  | "in_progress"
+  | "resolved"
+  | "accepted_risk"
+  | "exception";
+
+export interface Remediation {
+  id: string;
+  finding: string;
+  title: string;
+  description: string;
+  status: RemediationStatus;
+  assigned_to: number | null;
+  due_date: string | null;
+  resolution_note: string;
+  created_by: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RemediationCreateInput {
+  finding: string;
+  title: string;
+  description?: string;
+  assigned_to?: number | null;
+  due_date?: string | null;
+}
+
+export interface RemediationUpdateInput {
+  title?: string;
+  description?: string;
+  status?: RemediationStatus;
+  assigned_to?: number | null;
+  due_date?: string | null;
+  resolution_note?: string;
+}
+
+export async function fetchRemediations(
+  tenantId?: string,
+  page = 1,
+  filters?: { status?: string; finding?: string; assigned_to?: string },
+): Promise<Page<Remediation>> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (filters?.status) params.set("status", filters.status);
+  if (filters?.finding) params.set("finding", filters.finding);
+  if (filters?.assigned_to) params.set("assigned_to", filters.assigned_to);
+  const headers = tenantId ? { "X-Tenant-ID": tenantId } : undefined;
+  return request<Page<Remediation>>(`/api/v1/remediations/?${params.toString()}`, { headers });
+}
+
+export async function createRemediation(
+  input: RemediationCreateInput,
+  csrfToken: string,
+  tenantId?: string,
+): Promise<Remediation> {
+  const headers: Record<string, string> = { "X-CSRFToken": csrfToken };
+  if (tenantId) headers["X-Tenant-ID"] = tenantId;
+  return request<Remediation>("/api/v1/remediations/", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateRemediation(
+  id: string,
+  input: RemediationUpdateInput,
+  csrfToken: string,
+  tenantId?: string,
+): Promise<Remediation> {
+  const headers: Record<string, string> = { "X-CSRFToken": csrfToken };
+  if (tenantId) headers["X-Tenant-ID"] = tenantId;
+  return request<Remediation>(`/api/v1/remediations/${id}/`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(input),
+  });
+}

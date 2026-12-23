@@ -3,13 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity,
   ArrowRight,
   Bug,
   Check,
   ChevronRight,
   CircleHelp,
-  Database,
   FileBarChart,
   GitBranch,
   LayoutDashboard,
@@ -77,7 +75,7 @@ const MENU_SECTIONS: NavSection[] = [
     title: "Vulnerabilities",
     icon: Bug,
     items: [
-      { href: "/findings", label: "All Findings", status: "planned" },
+      { href: "/findings", label: "All Findings", status: "implemented" },
       { label: "Critical" },
       { label: "High" },
       { label: "Medium" },
@@ -101,7 +99,7 @@ const MENU_SECTIONS: NavSection[] = [
     title: "Remediation",
     icon: Check,
     items: [
-      { href: "/remediation", label: "Remediation Tasks", status: "planned" },
+      { href: "/remediation", label: "Remediation Tasks", status: "implemented" },
       { label: "Assigned to Me" },
       { label: "In Progress" },
       { label: "Pending Verification" },
