@@ -145,5 +145,5 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Changes:** Enabled anonymous read-only schema/Swagger access only in `DEBUG=true`, kept non-debug access staff-only, documented a SQLite-based local run flow, and started the development server.
 - **Files/areas:** `backend/config/urls.py`, `backend/apps/core/tests.py`, `README.md`
 - **Validation:** Django system check passed; 28 tests passed; migration check passed; Swagger UI and OpenAPI schema both returned HTTP 200 locally.
-- **Commit:** Pending.
+- **Commit:** `8d0f0e2`.
 - **Decisions/blockers:** Development server is running at `http://127.0.0.1:8000/`; stop the process with Ctrl+C in its terminal when finished.
