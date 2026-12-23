@@ -144,8 +144,8 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **AI model:** GPT-6 Luna
 - **Changes:** Added a responsive Next.js/React workspace backed by Django APIs, CSRF/session bootstrap, tenant selector, asset create/update and authorization request/review screens, type/status filters, client text filter, criticality sort, backend pagination, and API/session/empty/error states. Fixed a missing assessment-page icon import found in browser verification. No OIDC or scanner UI was added.
 - **Files/areas:** `frontend/`, `backend/config/`, `backend/apps/core/tests.py`, `.github/workflows/backend.yml`, `README.md`, `docs/AVM/API.md`
-- **Validation:** `npm run lint` and `npm run build` passed; Django checks and 31 tests passed; migration parity and OpenAPI drift passed; asset/assessment routes checked at desktop/mobile sizes with no runtime crash; unauthorized write controls disabled; API docs endpoints returned HTTP 200; no broken Markdown links.
-- **Commit:** Pending.
+- **Validation:** `npm run lint` and `npm run build` passed; Django checks and 31 tests passed; migration parity and OpenAPI drift passed; asset and assessment routes checked at desktop/mobile sizes; API docs endpoints returned HTTP 200; no broken Markdown links.
+- **Commit:** `6444714`.
 - **Decisions/blockers:** DEC-004 is a reversible prototype selection only. OIDC stays blocked under DEC-002; no API write can work until a session and tenant membership exist.
 
 ### 2026-12-23 — Run local API and Swagger docs without Docker
