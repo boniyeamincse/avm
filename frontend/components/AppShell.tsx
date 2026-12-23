@@ -5,19 +5,14 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   ArrowRight,
-  Check,
-  ChevronDown,
   ChevronRight,
   CircleHelp,
-  Command,
   Database,
   LayoutDashboard,
   LockKeyhole,
   Menu,
   MoreHorizontal,
   Shield,
-  ShieldAlert,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { ReactNode, useState } from "react";
@@ -33,23 +28,12 @@ const WORKSPACE_NAV: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/assets", label: "Asset inventory", icon: Database },
   { href: "/assessments", label: "Assessments", icon: Activity },
-  { href: "/findings", label: "Findings", icon: ShieldAlert, muted: true },
-  { href: "/remediation", label: "Remediation", icon: Check, muted: true },
-];
-
-const MANAGE_NAV: NavItem[] = [
-  { href: "/integrations", label: "Integrations", icon: Command, muted: true },
-  { href: "/settings", label: "Settings", icon: SlidersHorizontal, muted: true },
 ];
 
 const BREADCRUMBS: Record<string, string> = {
   "/": "Overview",
   "/assets": "Assets",
   "/assessments": "Assessments",
-  "/findings": "Findings",
-  "/remediation": "Remediation",
-  "/integrations": "Integrations",
-  "/settings": "Settings",
 };
 
 function isActive(pathname: string, href: string): boolean {
@@ -90,18 +74,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <div className="workspace-switcher">
           <div className="workspace-avatar">A</div>
-          <div className="workspace-copy"><strong>Ariba SOC</strong><span>Development workspace</span></div>
-          <ChevronDown size={15} className="muted-icon" />
+          <div className="workspace-copy"><strong>AVM Workspace</strong><span>Development workspace</span></div>
         </div>
 
         <nav className="primary-nav" aria-label="Main navigation">
-          <p className="nav-label">WORKSPACE</p>
+          <p className="nav-label">MENU</p>
           {WORKSPACE_NAV.map((item) => (
-            <NavItemLink key={item.href} item={item} pathname={pathname} onNavigate={closeNav} />
-          ))}
-
-          <p className="nav-label nav-label-spaced">MANAGE</p>
-          {MANAGE_NAV.map((item) => (
             <NavItemLink key={item.href} item={item} pathname={pathname} onNavigate={closeNav} />
           ))}
         </nav>

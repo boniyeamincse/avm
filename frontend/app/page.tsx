@@ -25,27 +25,6 @@ const MODULES = [
     stateClass: "asset-status-active",
     note: "Request and review assessment authorization with explicit scope.",
   },
-  {
-    href: "/findings",
-    name: "Findings",
-    state: "Planned",
-    stateClass: "asset-status-inactive",
-    note: "Vulnerability results arrive with the scan workflow.",
-  },
-  {
-    href: "/remediation",
-    name: "Remediation",
-    state: "Planned",
-    stateClass: "asset-status-inactive",
-    note: "Track fixes and verification once findings exist.",
-  },
-  {
-    href: "/integrations",
-    name: "Integrations",
-    state: "Planned",
-    stateClass: "asset-status-inactive",
-    note: "Scanner and notification connections are not configured yet.",
-  },
 ];
 
 export default function OverviewPage() {
@@ -65,7 +44,7 @@ export default function OverviewPage() {
 
       <section className="inventory-panel">
         <div className="panel-heading">
-          <div><h2>Module status</h2><p>What is ready today and what is still planned.</p></div>
+          <div><h2>Available modules</h2><p>Current workspace areas. More navigation will be added after menu review.</p></div>
           <span className="panel-badge">V1</span>
         </div>
         <div className="table-scroll">
