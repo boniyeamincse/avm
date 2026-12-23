@@ -42,6 +42,7 @@
 | DEV-011 | Run local API docs without Docker | P1 | `DONE` | Debug mode uses SQLite; start Django locally and open Swagger/OpenAPI without login; API data routes retain authentication. Both docs endpoints returned HTTP 200. Commit `8d0f0e2`. |
 | DEV-012 | Findings API with triage and assignment | P0 | `NEXT` | Tenant-scoped finding list/detail/update; preserve source severity, confidence, and provenance; triage status transitions, assignment, and resolution notes; no scan execution required and no "verified" claim. Relevant tests plus OpenAPI regen pass. |
 | DEV-013 | Manual remediation API | P1 | `PLANNED` | Depends on DEV-012. Remediation list/detail/update with manual assignment, status transitions, and resolution note; verification remains V1.1 and must not be implied. |
+| DEV-014 | Asset Management module and 10-section product navigation | P1 | `DONE` | Typed asset views (servers, workstations, network devices, cloud, web applications), discovery/groups placeholders, workstation/network_device backend types with migration and OpenAPI regen, 10-section collapsible nav with Soon badges, full breadcrumbs. 31 backend tests, tsc, and next build pass. Commits `9efa159`, `f9f31f2`. |
 
 ## Decision log
 
@@ -193,3 +194,14 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** Grep confirms all eight capabilities are now documented across the planning set; no link changes.
 - **Commit:** `3fdfe2b`
 - **Decisions/blockers:** SLA day values are source-idea proposals and tenant-configurable; they are not customer commitments.
+
+### 2026-12-23 — Asset Management module and manager plan doc
+
+- **Task IDs:** DEV-014, DEV-001
+- **Contributor:** OpenCode + GitHub Copilot (VS Code coding agent)
+- **AI model:** opencode/mimo-v2.6-flash-free; GPT-6 Luna
+- **Changes:** Added workstation/network_device asset types (migration + OpenAPI regen); extracted shared AssetInventory with typed views (servers, workstations, network-devices, cloud, web-applications) plus discovery/groups placeholders; landed the 10-section collapsible product navigation with Soon badges and full breadcrumbs; wrote management review doc 11 (10-module IA, Infrastructure VM vs Web App & API Security two-layer plan, release mapping, implementation status, six open decisions) and synced docs index.
+- **Files/areas:** `backend/apps/core/`, `frontend/`, `docs/AVM/`
+- **Validation:** 31 backend tests pass; `tsc --noEmit` and `next build` pass (14 routes); local doc links validated.
+- **Commit:** `9efa159`, `f9f31f2`
+- **Decisions/blockers:** Doc 11 decision items: two-layer confirmation, brand unification (AVM vs "Ariba Web Security" UI copy), OIDC selection, lab/scanner approval, SLA values, release dates.
