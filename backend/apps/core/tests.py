@@ -16,8 +16,11 @@ from .models import (
     AuthorizationRequest,
     Finding,
     Remediation,
+    RiskAssessment,
     Tenant,
     TenantMembership,
+    TenantSlaPolicy,
+    VulnerabilityRecord,
 )
 
 
@@ -1162,4 +1165,144 @@ class RemediationAPITests(APITestCase):
             self.client.put(url, {"title": "Replaced"}, format="json").status_code,
             status.HTTP_405_METHOD_NOT_ALLOWED,
         )
+
+
+class VulnerabilityIntelligenceAndRiskTests(APITestCase):
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name="Intel Tenant")
+        self.other_tenant = Tenant.objects.create(name="Other Intel Tenant")
+        self.admin = User.objects.create_user(username="intel-admin")
+        self.analyst = User.objects.create_user(username="intel-analyst")
+        self.auditor = User.objects.create_user(username="intel-auditor")
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.admin,
+            role=TenantMembership.Role.ADMIN,
+        )
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.analyst,
+            role=TenantMembership.Role.ANALYST,
+        )
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.auditor,
+            role=TenantMembership.Role.AUDITOR,
+        )
+        self.asset = Asset.objects.create(
+            tenant=self.tenant,
+            name="Public Gateway",
+            identifier="gw.example.test",
+            asset_type=Asset.AssetType.WEB_APPLICATION,
+            criticality=Asset.Criticality.CRITICAL,
+        )
+        self.foreign_asset = Asset.objects.create(
+            tenant=self.other_tenant,
+            name="Foreign Gateway",
+            identifier="foreign-gw.example.test",
+            asset_type=Asset.AssetType.WEB_APPLICATION,
+        )
+        self.finding = Finding.objects.create(
+            tenant=self.tenant,
+            asset=self.asset,
+            title="Remote Code Execution",
+            source_severity=Finding.Severity.MEDIUM,
+        )
+        self.foreign_finding = Finding.objects.create(
+            tenant=self.other_tenant,
+            asset=self.foreign_asset,
+            title="Foreign RCE",
+            source_severity=Finding.Severity.LOW,
+        )
+        self.vuln = VulnerabilityRecord.objects.create(
+            cve_id="CVE-2026-9999",
+            title="Critical RCE in Gateway",
+            cvss_score="9.8",
+            cvss_version="3.1",
+            cwe_id="CWE-78",
+            epss_score="0.8200",
+            kev_known_exploited=True,
+            remediation_guidance="Upgrade gateway firmware to 4.2.1.",
+            feed_source="nvd",
+            feed_version="2026-12-23",
+        )
+        self.client.force_authenticate(self.analyst)
+
+    def test_vulnerability_catalog_filters(self):
+        url = reverse("vulnerability-list")
+        res = self.client.get(url, {"cve_id": "cve-2026-9999", "kev": "true"})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["count"], 1)
+        self.assertEqual(res.data["results"][0]["cve_id"], "CVE-2026-9999")
+
+        res_empty = self.client.get(url, {"kev": "false"})
+        self.assertEqual(res_empty.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_empty.data["count"], 0)
+
+    def test_sla_policy_defaults_and_admin_update(self):
+        list_url = reverse("sla-policy-list")
+        res = self.client.get(list_url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        policy = res.data["results"][0]
+        self.assertEqual(policy["critical_days"], 7)
+        self.assertEqual(policy["high_days"], 30)
+        self.assertEqual(policy["medium_days"], 90)
+        self.assertEqual(policy["low_days"], 180)
+
+        detail_url = reverse("sla-policy-detail", args=[policy["id"]])
+        denied = self.client.patch(detail_url, {"critical_days": 3}, format="json")
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(self.admin)
+        updated = self.client.patch(detail_url, {"critical_days": 3}, format="json")
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        self.assertEqual(updated.data["critical_days"], 3)
+        self.assertTrue(AuditEvent.objects.filter(action="sla_policy.updated").exists())
+
+    def test_sla_policy_rejects_zero_days(self):
+        self.client.force_authenticate(self.admin)
+        policy = TenantSlaPolicy.objects.create(tenant=self.tenant)
+        res = self.client.patch(
+            reverse("sla-policy-detail", args=[policy.id]),
+            {"high_days": 0},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("high_days", res.data)
+
+    def test_risk_evaluate_keeps_source_severity_separate_and_shows_rationale(self):
+        eval_url = reverse("risk-assessment-evaluate")
+        res = self.client.post(
+            eval_url,
+            {"finding": str(self.finding.id), "cve_id": "CVE-2026-9999"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["priority"], RiskAssessment.Priority.CRITICAL)
+        self.assertEqual(res.data["score"], 100)
+        self.assertTrue(any("kev:known_exploited" in r for r in res.data["rationale"]))
+        self.assertTrue(any("asset_criticality:critical" in r for r in res.data["rationale"]))
+
+        # Source severity must never be overwritten by risk prioritization.
+        self.finding.refresh_from_db()
+        self.assertEqual(self.finding.source_severity, Finding.Severity.MEDIUM)
+        self.assertTrue(AuditEvent.objects.filter(action="risk_assessment.evaluated").exists())
+
+    def test_risk_evaluate_respects_tenant_isolation_and_roles(self):
+        eval_url = reverse("risk-assessment-evaluate")
+        cross_tenant = self.client.post(
+            eval_url,
+            {"finding": str(self.foreign_finding.id)},
+            format="json",
+        )
+        self.assertEqual(cross_tenant.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.client.force_authenticate(self.auditor)
+        forbidden = self.client.post(
+            eval_url,
+            {"finding": str(self.finding.id)},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
 

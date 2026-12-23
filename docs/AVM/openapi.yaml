@@ -1071,6 +1071,256 @@ paths:
               schema:
                 $ref: '#/components/schemas/Remediation'
           description: ''
+  /api/v1/risk-assessments/:
+    get:
+      operationId: risk_assessments_list
+      description: Explainable, versioned risk priority evaluations separate from
+        source severity.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: query
+        name: finding
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+      tags:
+      - Risk Prioritization
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskAssessmentList'
+          description: ''
+  /api/v1/risk-assessments/{id}/:
+    get:
+      operationId: risk_assessments_retrieve
+      description: Explainable, versioned risk priority evaluations separate from
+        source severity.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this risk assessment.
+        required: true
+      tags:
+      - Risk Prioritization
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskAssessment'
+          description: ''
+  /api/v1/risk-assessments/evaluate/:
+    post:
+      operationId: risk_assessments_evaluate
+      description: Explainable, versioned risk priority evaluations separate from
+        source severity.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      tags:
+      - Risk Prioritization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskEvaluateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RiskEvaluateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RiskEvaluateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskAssessment'
+          description: ''
+  /api/v1/sla-policies/:
+    get:
+      operationId: sla_policies_list
+      description: 'Tenant-scoped SLA policy tiers (defaults: 7d / 30d / 90d / 180d).'
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - SLA Policy
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTenantSlaPolicyList'
+          description: ''
+  /api/v1/sla-policies/{id}/:
+    patch:
+      operationId: sla_policies_partial_update
+      description: 'Tenant-scoped SLA policy tiers (defaults: 7d / 30d / 90d / 180d).'
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this tenant sla policy.
+        required: true
+      tags:
+      - SLA Policy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantSlaPolicyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantSlaPolicyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantSlaPolicyRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantSlaPolicy'
+          description: ''
+  /api/v1/vulnerabilities/:
+    get:
+      operationId: vulnerabilities_list
+      description: Read-only vulnerability intelligence catalog (CVE/CVSS/CWE/KEV/EPSS).
+      parameters:
+      - in: query
+        name: cve_id
+        schema:
+          type: string
+      - in: query
+        name: feed_source
+        schema:
+          type: string
+      - in: query
+        name: kev
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - Vulnerability Intelligence
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVulnerabilityRecordList'
+          description: ''
+  /api/v1/vulnerabilities/{id}/:
+    get:
+      operationId: vulnerabilities_retrieve
+      description: Read-only vulnerability intelligence catalog (CVE/CVSS/CWE/KEV/EPSS).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vulnerability record.
+        required: true
+      tags:
+      - Vulnerability Intelligence
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VulnerabilityRecord'
+          description: ''
 components:
   schemas:
     Asset:
@@ -1089,7 +1339,7 @@ components:
         asset_type:
           $ref: '#/components/schemas/AssetTypeEnum'
         criticality:
-          $ref: '#/components/schemas/CriticalityEnum'
+          $ref: '#/components/schemas/RiskPriorityEnum'
         owner:
           type: integer
           nullable: true
@@ -1128,7 +1378,7 @@ components:
         asset_type:
           $ref: '#/components/schemas/AssetTypeEnum'
         criticality:
-          $ref: '#/components/schemas/CriticalityEnum'
+          $ref: '#/components/schemas/RiskPriorityEnum'
         owner:
           type: integer
           nullable: true
@@ -1354,18 +1604,6 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `revoked` - Revoked
-    CriticalityEnum:
-      enum:
-      - low
-      - medium
-      - high
-      - critical
-      type: string
-      description: |-
-        * `low` - Low
-        * `medium` - Medium
-        * `high` - High
-        * `critical` - Critical
     EventTypeEnum:
       enum:
       - requested
@@ -1567,6 +1805,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Remediation'
+    PaginatedRiskAssessmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskAssessment'
     PaginatedTenantMembershipList:
       type: object
       required:
@@ -1590,6 +1851,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TenantMembership'
+    PaginatedTenantSlaPolicyList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantSlaPolicy'
+    PaginatedVulnerabilityRecordList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VulnerabilityRecord'
     PatchedAssetRequest:
       type: object
       properties:
@@ -1604,7 +1911,7 @@ components:
         asset_type:
           $ref: '#/components/schemas/AssetTypeEnum'
         criticality:
-          $ref: '#/components/schemas/CriticalityEnum'
+          $ref: '#/components/schemas/RiskPriorityEnum'
         owner:
           type: integer
           nullable: true
@@ -1657,6 +1964,30 @@ components:
           $ref: '#/components/schemas/RoleEnum'
         is_active:
           type: boolean
+    PatchedTenantSlaPolicyRequest:
+      type: object
+      description: Tenant-configurable SLA tiers in days.
+      properties:
+        critical_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        high_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        medium_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        low_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
     Remediation:
       type: object
       description: |-
@@ -1749,6 +2080,82 @@ components:
         * `resolved` - Resolved
         * `accepted_risk` - Accepted risk
         * `exception` - Exception
+    RiskAssessment:
+      type: object
+      description: Read-only explainable risk priority evaluation.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        finding:
+          type: string
+          format: uuid
+          readOnly: true
+        vulnerability:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        cve_id:
+          type: string
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/RiskPriorityEnum'
+          readOnly: true
+        score:
+          type: integer
+          readOnly: true
+        policy_version:
+          type: string
+          readOnly: true
+        rationale:
+          readOnly: true
+        recommended_due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - cve_id
+      - finding
+      - id
+      - policy_version
+      - priority
+      - rationale
+      - recommended_due_date
+      - score
+      - vulnerability
+    RiskEvaluateRequest:
+      type: object
+      properties:
+        finding:
+          type: string
+          format: uuid
+        cve_id:
+          type: string
+          default: ''
+          maxLength: 32
+      required:
+      - finding
+    RiskPriorityEnum:
+      enum:
+      - low
+      - medium
+      - high
+      - critical
+      type: string
+      description: |-
+        * `low` - Low
+        * `medium` - Medium
+        * `high` - High
+        * `critical` - Critical
     RoleEnum:
       enum:
       - admin
@@ -1823,6 +2230,127 @@ components:
       required:
       - role
       - user
+    TenantSlaPolicy:
+      type: object
+      description: Tenant-configurable SLA tiers in days.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        critical_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        high_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        medium_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        low_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        updated_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - updated_at
+      - updated_by
+    VulnerabilityRecord:
+      type: object
+      description: Read-only vulnerability intelligence catalog entry.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        cve_id:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        cvss_score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,1})?$
+          readOnly: true
+          nullable: true
+        cvss_version:
+          type: string
+          readOnly: true
+        cwe_id:
+          type: string
+          readOnly: true
+        epss_score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        kev_known_exploited:
+          type: boolean
+          readOnly: true
+        kev_added_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        remediation_guidance:
+          type: string
+          readOnly: true
+        advisory_url:
+          type: string
+          format: uri
+          readOnly: true
+        feed_source:
+          type: string
+          readOnly: true
+        feed_version:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - advisory_url
+      - created_at
+      - cve_id
+      - cvss_score
+      - cvss_version
+      - cwe_id
+      - description
+      - epss_score
+      - feed_source
+      - feed_version
+      - id
+      - kev_added_date
+      - kev_known_exploited
+      - remediation_guidance
+      - title
+      - updated_at
   securitySchemes:
     cookieAuth:
       type: apiKey

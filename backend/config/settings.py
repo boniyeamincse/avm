@@ -173,6 +173,7 @@ SPECTACULAR_SETTINGS = {
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "ENUM_NAME_OVERRIDES": {
         "AuthorizationStatusEnum": "apps.core.models.AuthorizationStatusChoices",
+        "RiskPriorityEnum": "apps.core.models.RiskPriorityChoices",
     },
 }
 

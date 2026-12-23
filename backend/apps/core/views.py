@@ -23,13 +23,17 @@ from .models import (
     AuthorizationRequest,
     Finding,
     Remediation,
+    RiskAssessment,
     TenantMembership,
+    TenantSlaPolicy,
+    VulnerabilityRecord,
 )
 from .permissions import (
     AssetRolePermission,
     FindingRolePermission,
     RemediationRolePermission,
 )
+from .risk_service import calculate_finding_risk
 from .serializers import (
     AssetSerializer,
     AuditEventSerializer,
@@ -37,7 +41,11 @@ from .serializers import (
     AuthorizationRequestSerializer,
     FindingSerializer,
     RemediationSerializer,
+    RiskAssessmentSerializer,
+    RiskEvaluateSerializer,
     TenantMembershipSerializer,
+    TenantSlaPolicySerializer,
+    VulnerabilityRecordSerializer,
 )
 from .tenant_context import TenantContextMixin
 
@@ -669,4 +677,211 @@ class RemediationViewSet(
                     "status": remediation.status,
                 },
             )
+
+
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="vulnerabilities_list",
+        tags=["Vulnerability Intelligence"],
+        parameters=[
+            OpenApiParameter("cve_id", OpenApiTypes.STR, required=False),
+            OpenApiParameter("kev", OpenApiTypes.BOOL, required=False),
+            OpenApiParameter("feed_source", OpenApiTypes.STR, required=False),
+        ],
+    ),
+    retrieve=extend_schema(
+        operation_id="vulnerabilities_retrieve",
+        tags=["Vulnerability Intelligence"],
+    ),
+)
+class VulnerabilityRecordViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Read-only vulnerability intelligence catalog (CVE/CVSS/CWE/KEV/EPSS)."""
+
+    serializer_class = VulnerabilityRecordSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        queryset = VulnerabilityRecord.objects.all()
+        cve_id = self.request.query_params.get("cve_id")
+        if cve_id:
+            queryset = queryset.filter(cve_id__iexact=cve_id.strip())
+        kev = self.request.query_params.get("kev")
+        if kev is not None and kev != "":
+            queryset = queryset.filter(kev_known_exploited=kev.lower() in {"1", "true", "yes"})
+        feed_source = self.request.query_params.get("feed_source")
+        if feed_source:
+            queryset = queryset.filter(feed_source=feed_source.strip())
+        return queryset
+
+
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="sla_policies_list",
+        tags=["SLA Policy"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    partial_update=extend_schema(
+        operation_id="sla_policies_partial_update",
+        tags=["SLA Policy"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+)
+class TenantSlaPolicyViewSet(
+    TenantContextMixin,
+    mixins.ListModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Tenant-scoped SLA policy tiers (defaults: 7d / 30d / 90d / 180d)."""
+
+    serializer_class = TenantSlaPolicySerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return TenantSlaPolicy.objects.none()
+        tenant = self.get_tenant()
+        TenantSlaPolicy.objects.get_or_create(tenant=tenant)
+        return TenantSlaPolicy.objects.filter(tenant=tenant)
+
+    def perform_update(self, serializer):
+        membership = self.get_membership()
+        if membership.role != TenantMembership.Role.ADMIN:
+            raise PermissionDenied("Only tenant administrators can update SLA policies.")
+        with transaction.atomic():
+            policy = serializer.save(updated_by=self.request.user)
+            record_audit_event(
+                tenant=membership.tenant,
+                actor=self.request.user,
+                action="sla_policy.updated",
+                object_type="tenant_sla_policy",
+                object_id=policy.pk,
+                metadata={
+                    "critical_days": policy.critical_days,
+                    "high_days": policy.high_days,
+                    "medium_days": policy.medium_days,
+                    "low_days": policy.low_days,
+                },
+            )
+
+
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="risk_assessments_list",
+        tags=["Risk Prioritization"],
+        parameters=[
+            TENANT_CONTEXT_PARAMETER,
+            OpenApiParameter("finding", OpenApiTypes.UUID, required=False),
+            OpenApiParameter("priority", OpenApiTypes.STR, required=False),
+        ],
+    ),
+    retrieve=extend_schema(
+        operation_id="risk_assessments_retrieve",
+        tags=["Risk Prioritization"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+)
+class RiskAssessmentViewSet(
+    TenantContextMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Explainable, versioned risk priority evaluations separate from source severity."""
+
+    serializer_class = RiskAssessmentSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        queryset = RiskAssessment.objects.filter(
+            tenant=self.get_tenant()
+        ).select_related("finding", "vulnerability")
+        finding_filter = self.request.query_params.get("finding")
+        if finding_filter:
+            try:
+                finding_id = UUID(finding_filter)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({"finding": "Must be a valid UUID."}) from exc
+            queryset = queryset.filter(finding_id=finding_id)
+        priority_filter = self.request.query_params.get("priority")
+        if priority_filter:
+            queryset = queryset.filter(priority=priority_filter)
+        return queryset
+
+    @extend_schema(
+        operation_id="risk_assessments_evaluate",
+        tags=["Risk Prioritization"],
+        request=RiskEvaluateSerializer,
+        responses={201: RiskAssessmentSerializer},
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    )
+    @action(detail=False, methods=["post"])
+    def evaluate(self, request, *args, **kwargs):
+        membership = self.get_membership()
+        if membership.role not in {
+            TenantMembership.Role.ADMIN,
+            TenantMembership.Role.ANALYST,
+        }:
+            raise PermissionDenied("Only tenant administrators and analysts can evaluate risk.")
+
+        payload = RiskEvaluateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        finding_id = payload.validated_data["finding"]
+        cve_id = payload.validated_data["cve_id"].strip()
+
+        finding = (
+            Finding.objects.filter(tenant=membership.tenant, pk=finding_id)
+            .select_related("asset")
+            .first()
+        )
+        if finding is None:
+            raise ValidationError({"finding": "Finding not found in this tenant."})
+
+        vulnerability = None
+        if cve_id:
+            vulnerability = VulnerabilityRecord.objects.filter(cve_id__iexact=cve_id).first()
+            if vulnerability is None:
+                raise ValidationError({"cve_id": "Vulnerability record not found."})
+
+        sla_policy = TenantSlaPolicy.objects.filter(tenant=membership.tenant).first()
+        result = calculate_finding_risk(
+            finding,
+            vulnerability=vulnerability,
+            sla_policy=sla_policy,
+        )
+
+        with transaction.atomic():
+            assessment = RiskAssessment.objects.create(
+                tenant=membership.tenant,
+                finding=finding,
+                vulnerability=vulnerability,
+                priority=result["priority"],
+                score=result["score"],
+                policy_version=result["policy_version"],
+                rationale=result["rationale"],
+                recommended_due_date=result["recommended_due_date"],
+            )
+            record_audit_event(
+                tenant=membership.tenant,
+                actor=request.user,
+                action="risk_assessment.evaluated",
+                object_type="risk_assessment",
+                object_id=assessment.pk,
+                metadata={
+                    "finding_id": str(finding.pk),
+                    "priority": assessment.priority,
+                    "score": assessment.score,
+                    "policy_version": assessment.policy_version,
+                },
+            )
+
+        return Response(self.get_serializer(assessment).data, status=status.HTTP_201_CREATED)
+
 

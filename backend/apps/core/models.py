@@ -449,3 +449,158 @@ class Remediation(models.Model):
     def __str__(self) -> str:
         return f"{self.title} ({self.status})"
 
+
+class VulnerabilityRecord(models.Model):
+    """Versioned vulnerability intelligence record (CVE/CVSS/CWE/KEV/EPSS).
+
+    Kept separate from tenant findings so source observations and external
+    intelligence never overwrite each other.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    cve_id = models.CharField(max_length=32, unique=True)
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    cvss_score = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        null=True,
+        blank=True,
+    )
+    cvss_version = models.CharField(max_length=16, blank=True)
+    cwe_id = models.CharField(max_length=32, blank=True)
+    epss_score = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        null=True,
+        blank=True,
+    )
+    kev_known_exploited = models.BooleanField(default=False)
+    kev_added_date = models.DateField(null=True, blank=True)
+    remediation_guidance = models.TextField(blank=True)
+    advisory_url = models.URLField(max_length=512, blank=True)
+    feed_source = models.CharField(max_length=64, default="manual")
+    feed_version = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-cvss_score", "cve_id"]
+        indexes = [
+            models.Index(
+                fields=["kev_known_exploited"],
+                name="vuln_kev_idx",
+            ),
+            models.Index(
+                fields=["cvss_score"],
+                name="vuln_cvss_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.cve_id} — {self.title}"
+
+
+class TenantSlaPolicy(models.Model):
+    """Tenant-configurable remediation SLA tiers in days."""
+
+    DEFAULT_DAYS: dict[str, int] = {
+        "critical": 7,
+        "high": 30,
+        "medium": 90,
+        "low": 180,
+    }
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.OneToOneField(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name="sla_policy",
+    )
+    critical_days = models.PositiveIntegerField(default=7)
+    high_days = models.PositiveIntegerField(default=30)
+    medium_days = models.PositiveIntegerField(default=90)
+    low_days = models.PositiveIntegerField(default=180)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_sla_policies",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["tenant__name", "id"]
+
+    def days_for_priority(self, priority: str) -> int:
+        mapping = {
+            "critical": self.critical_days,
+            "high": self.high_days,
+            "medium": self.medium_days,
+            "low": self.low_days,
+        }
+        return mapping.get(priority, self.DEFAULT_DAYS.get(priority, 90))
+
+    def __str__(self) -> str:
+        return f"SLA policy for {self.tenant}"
+
+
+class RiskAssessment(models.Model):
+    """Explainable, versioned risk priority evaluation for a tenant finding.
+
+    Stored separately from Finding.source_severity so policy changes remain
+    auditable without mutating original scanner/source observations.
+    """
+
+    class Priority(models.TextChoices):
+        CRITICAL = "critical", "Critical"
+        HIGH = "high", "High"
+        MEDIUM = "medium", "Medium"
+        LOW = "low", "Low"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name="risk_assessments",
+    )
+    finding = models.ForeignKey(
+        Finding,
+        on_delete=models.CASCADE,
+        related_name="risk_assessments",
+    )
+    vulnerability = models.ForeignKey(
+        VulnerabilityRecord,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="risk_assessments",
+    )
+    priority = models.CharField(max_length=16, choices=Priority.choices)
+    score = models.PositiveIntegerField()
+    policy_version = models.CharField(max_length=32, default="v1.1-default")
+    rationale = models.JSONField(default=list)
+    recommended_due_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        indexes = [
+            models.Index(
+                fields=["tenant", "finding"],
+                name="risk_tenant_finding_idx",
+            ),
+            models.Index(
+                fields=["tenant", "priority"],
+                name="risk_tenant_priority_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.finding_id} -> {self.priority} ({self.score})"
+
+
+RiskPriorityChoices = RiskAssessment.Priority
+
+

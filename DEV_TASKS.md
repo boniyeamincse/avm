@@ -38,7 +38,7 @@
 | DEV-007 | Frontend foundation and asset inventory screens | P1 | `DONE` | Next.js/React/TypeScript workspace; Django same-origin API proxy; tenant selection and CSRF/session bootstrap; asset inventory and authorization request/review UIs; filters, pagination, loading/empty/error/session/mobile states. Frontend lint/build and 31 backend tests pass. Prototype only; OIDC remains separate. Commits `6444714`, `c66e8e8`. |
 | DEV-008 | Versioned OpenAPI contract for implemented APIs | P1 | `DONE` | Generated OpenAPI 3.0.3 from implemented routes/serializers; schema route/operation test and CI drift validation pass. Commit `b609eff`. |
 | DEV-009 | Safe scan-job orchestration and lab-only adapter | P0 | `BLOCKED` | Requires DEV-004, explicit lab authorization, scanner/tool/license selection, threat review, worker isolation and egress/resource controls. Never scan an unapproved target. |
-| DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `PLANNED` | Keep separate from V1 source severity; version feeds/policies; show rationale; test remediation verification and exceptions. |
+| DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `IN_PROGRESS` | Vulnerability catalog (`VulnerabilityRecord`), tenant-configurable SLA tiers (`TenantSlaPolicy`, default 7/30/90/180d), explainable `RiskAssessment` + scoring service (kept separate from `Finding.source_severity`), APIs & migration 0007 implemented; 65 backend tests pass. Automated feed sync & rescan verification remain pending (verification awaits DEV-009). |
 | DEV-011 | Run local API docs without Docker | P1 | `DONE` | Debug mode uses SQLite; start Django locally and open Swagger/OpenAPI without login; API data routes retain authentication. Both docs endpoints returned HTTP 200. Commit `8d0f0e2`. |
 | DEV-012 | Findings API with triage and assignment | P0 | `DONE` | Tenant-scoped finding list/detail/PATCH; source severity, confidence, and provenance read-only; enforced triage status transitions, assignment (active tenant member only), resolution note required on close, reopen path; no scan execution and no "verified" status. 45 backend tests pass, OpenAPI regenerated, API.md evidence synced. Commit `e76cc56`. |
 | DEV-013 | Manual remediation API | P1 | `DONE` | Depends on DEV-012. Remediation list/create/detail/PATCH with manual assignment (active tenant member only), enforced status transitions, required resolution note on close, optional manual due_date, reopen path, audit events, and OpenAPI regen; no "verified" status and no automated SLA calculation in V1. 59 backend tests pass. |
@@ -238,5 +238,16 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** `npm run lint` (`tsc --noEmit`) passed; `npm run build` passed (16/16 static routes).
 - **Commit:** not committed
 - **Decisions/blockers:** Findings intake remains gated on DEC-003/DEV-009; automated SLA tiers and rescan verification remain V1.1 (DEV-010).
+
+### 2026-12-23 — V1.1 vulnerability intelligence, risk scoring, and SLA policy foundation (DEV-010)
+
+- **Task IDs:** DEV-010
+- **Contributor:** Antigravity
+- **AI model:** Gemini Helium (Medium)
+- **Changes:** Added `VulnerabilityRecord`, `TenantSlaPolicy` (defaults: 7d/30d/90d/180d, ordering defined), and `RiskAssessment` models; added `backend/apps/core/risk_service.py` with deterministic, explainable scoring that keeps `Finding.source_severity` untouched; added serializers and API endpoints (`/api/v1/vulnerabilities/`, `/api/v1/sla-policies/`, `/api/v1/risk-assessments/`, `POST /api/v1/risk-assessments/evaluate/`) with audit events; added `RiskPriorityEnum` OpenAPI override; added 5 tests; regenerated OpenAPI contract.
+- **Files/areas:** `backend/apps/core/` (models, risk_service, serializers, views, urls, migrations, tests), `backend/config/settings.py`, `docs/AVM/openapi.yaml`, `DEV_TASKS.md`
+- **Validation:** 65 backend tests pass; `spectacular --validate` passes cleanly with 0 errors and 0 warnings.
+- **Commit:** not committed
+- **Decisions/blockers:** External feed sync (NVD/CISA KEV/EPSS) and rescan verification remain pending (verification awaits DEV-009/DEC-003).
 
 

@@ -8,7 +8,10 @@ from .models import (
     AuthorizationRequest,
     Finding,
     Remediation,
+    RiskAssessment,
     TenantMembership,
+    TenantSlaPolicy,
+    VulnerabilityRecord,
 )
 
 
@@ -463,4 +466,81 @@ class RemediationSerializer(serializers.ModelSerializer):
         if "resolution_note" in attrs:
             attrs["resolution_note"] = resolution_note.strip()
         return attrs
+
+
+class VulnerabilityRecordSerializer(serializers.ModelSerializer):
+    """Read-only vulnerability intelligence catalog entry."""
+
+    class Meta:
+        model = VulnerabilityRecord
+        fields = [
+            "id",
+            "cve_id",
+            "title",
+            "description",
+            "cvss_score",
+            "cvss_version",
+            "cwe_id",
+            "epss_score",
+            "kev_known_exploited",
+            "kev_added_date",
+            "remediation_guidance",
+            "advisory_url",
+            "feed_source",
+            "feed_version",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+
+class TenantSlaPolicySerializer(serializers.ModelSerializer):
+    """Tenant-configurable SLA tiers in days."""
+
+    class Meta:
+        model = TenantSlaPolicy
+        fields = [
+            "id",
+            "critical_days",
+            "high_days",
+            "medium_days",
+            "low_days",
+            "updated_by",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "updated_by", "updated_at"]
+
+    def validate(self, attrs):
+        for field in ("critical_days", "high_days", "medium_days", "low_days"):
+            if field in attrs and attrs[field] < 1:
+                raise serializers.ValidationError({field: "Must be at least 1 day."})
+        return attrs
+
+
+class RiskAssessmentSerializer(serializers.ModelSerializer):
+    """Read-only explainable risk priority evaluation."""
+
+    cve_id = serializers.CharField(source="vulnerability.cve_id", read_only=True, default=None)
+
+    class Meta:
+        model = RiskAssessment
+        fields = [
+            "id",
+            "finding",
+            "vulnerability",
+            "cve_id",
+            "priority",
+            "score",
+            "policy_version",
+            "rationale",
+            "recommended_due_date",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class RiskEvaluateSerializer(serializers.Serializer):
+    finding = serializers.UUIDField()
+    cve_id = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
+
 
