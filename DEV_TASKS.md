@@ -40,8 +40,8 @@
 | DEV-009 | Safe scan-job orchestration and lab-only adapter | P0 | `BLOCKED` | Requires DEV-004, explicit lab authorization, scanner/tool/license selection, threat review, worker isolation and egress/resource controls. Never scan an unapproved target. |
 | DEV-010 | V1.1 vulnerability intelligence, risk priority, and verification | P1 | `PLANNED` | Keep separate from V1 source severity; version feeds/policies; show rationale; test remediation verification and exceptions. |
 | DEV-011 | Run local API docs without Docker | P1 | `DONE` | Debug mode uses SQLite; start Django locally and open Swagger/OpenAPI without login; API data routes retain authentication. Both docs endpoints returned HTTP 200. Commit `8d0f0e2`. |
-| DEV-012 | Findings API with triage and assignment | P0 | `NEXT` | Tenant-scoped finding list/detail/update; preserve source severity, confidence, and provenance; triage status transitions, assignment, and resolution notes; no scan execution required and no "verified" claim. Relevant tests plus OpenAPI regen pass. |
-| DEV-013 | Manual remediation API | P1 | `PLANNED` | Depends on DEV-012. Remediation list/detail/update with manual assignment, status transitions, and resolution note; verification remains V1.1 and must not be implied. |
+| DEV-012 | Findings API with triage and assignment | P0 | `DONE` | Tenant-scoped finding list/detail/PATCH; source severity, confidence, and provenance read-only; enforced triage status transitions, assignment (active tenant member only), resolution note required on close, reopen path; no scan execution and no "verified" status. 45 backend tests pass, OpenAPI regenerated, API.md evidence synced. Commit `e76cc56`. |
+| DEV-013 | Manual remediation API | P1 | `NEXT` | Depends on DEV-012. Remediation list/detail/update with manual assignment, status transitions, and resolution note; verification remains V1.1 and must not be implied. |
 | DEV-014 | Asset Management module and 10-section product navigation | P1 | `DONE` | Typed asset views (servers, workstations, network devices, cloud, web applications), discovery/groups placeholders, workstation/network_device backend types with migration and OpenAPI regen, 10-section collapsible nav with Soon badges, full breadcrumbs. 31 backend tests, tsc, and next build pass. Commits `9efa159`, `f9f31f2`. |
 
 ## Decision log
@@ -205,3 +205,14 @@ Append newest entries at the bottom. Keep each entry concise and link the releva
 - **Validation:** 31 backend tests pass; `tsc --noEmit` and `next build` pass (14 routes); local doc links validated.
 - **Commit:** `9efa159`, `f9f31f2`
 - **Decisions/blockers:** Doc 11 decision items: two-layer confirmation, brand unification (AVM vs "Ariba Web Security" UI copy), OIDC selection, lab/scanner approval, SLA values, release dates.
+
+### 2026-12-23 — Findings triage API (DEV-012)
+
+- **Task IDs:** DEV-012
+- **Contributor:** OpenCode
+- **AI model:** opencode/mimo-v2.6-flash-free
+- **Changes:** Added the Finding model (immutable source provenance fields, triage status lifecycle with enforced transitions, required resolution note on resolved/false_positive, reopen to triaged, no "verified" status in V1) with migration 0005; FindingSerializer (PATCH-only: status/assignee/resolution note; assignee must be an active tenant member); FindingRolePermission (members read, admin/analyst write, asset owner on owned assets); FindingViewSet with tenant-scoped list/detail/PATCH, status/severity/asset filters, and finding.updated audit carrying changed_fields; registered the router with findings_list/findings_retrieve/findings_partial_update operation IDs; 14 new tests; regenerated OpenAPI and synced API.md evidence statuses.
+- **Files/areas:** `backend/apps/core/` (models, migrations, serializers, permissions, views, urls, tests), `docs/AVM/openapi.yaml`, `docs/AVM/API.md`
+- **Validation:** 45 backend tests pass; `spectacular --validate` passes and the regenerated contract matches the checked-in artifact.
+- **Commit:** `e76cc56`
+- **Decisions/blockers:** No create endpoint (findings enter via assessment intake once scanning is approved under DEC-003); verification status remains V1.1 per DEV-010.
