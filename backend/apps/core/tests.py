@@ -14,6 +14,7 @@ from .models import (
     AuditEvent,
     AuthorizationEvent,
     AuthorizationRequest,
+    Finding,
     Tenant,
     TenantMembership,
 )
@@ -640,3 +641,239 @@ class OpenApiSchemaTests(APITestCase):
         response = self.client.post(reverse("csrf-token"), {}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+class FindingApiTests(APITestCase):
+    def setUp(self):
+        self.tenant = Tenant.objects.create(name="Blue Team")
+        self.other_tenant = Tenant.objects.create(name="Red Team")
+        self.analyst = User.objects.create_user(username="finding-analyst")
+        self.auditor = User.objects.create_user(username="finding-auditor")
+        self.asset_owner = User.objects.create_user(username="finding-owner")
+        self.stranger = User.objects.create_user(username="finding-stranger")
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.analyst,
+            role=TenantMembership.Role.ANALYST,
+        )
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.auditor,
+            role=TenantMembership.Role.AUDITOR,
+        )
+        TenantMembership.objects.create(
+            tenant=self.tenant,
+            user=self.asset_owner,
+            role=TenantMembership.Role.ASSET_OWNER,
+        )
+        TenantMembership.objects.create(
+            tenant=self.other_tenant,
+            user=self.stranger,
+            role=TenantMembership.Role.ADMIN,
+        )
+        self.asset = Asset.objects.create(
+            tenant=self.tenant,
+            name="Owned Server",
+            identifier="owned.example.test",
+            asset_type=Asset.AssetType.SERVER,
+            owner=self.asset_owner,
+        )
+        self.unowned_asset = Asset.objects.create(
+            tenant=self.tenant,
+            name="Unowned Server",
+            identifier="unowned.example.test",
+            asset_type=Asset.AssetType.SERVER,
+        )
+        self.foreign_asset = Asset.objects.create(
+            tenant=self.other_tenant,
+            name="Foreign Server",
+            identifier="foreign.example.test",
+            asset_type=Asset.AssetType.SERVER,
+        )
+        self.finding = Finding.objects.create(
+            tenant=self.tenant,
+            asset=self.asset,
+            title="Outdated OpenSSH",
+            description="OpenSSH 7.2 is end of life.",
+            source_severity=Finding.Severity.CRITICAL,
+            source_confidence=Finding.Confidence.HIGH,
+            source="lab-scanner",
+            source_ref="CVE-2026-0001",
+        )
+        self.foreign_finding = Finding.objects.create(
+            tenant=self.other_tenant,
+            asset=self.foreign_asset,
+            title="Foreign finding",
+            source_severity=Finding.Severity.LOW,
+        )
+        self.client.force_authenticate(self.analyst)
+        self.url = reverse("finding-list")
+
+    def test_finding_list_is_tenant_scoped(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["title"], "Outdated OpenSSH")
+
+    def test_finding_detail_from_other_tenant_returns_404(self):
+        response = self.client.get(
+            reverse("finding-detail", args=[self.foreign_finding.id])
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_analyst_can_triage_new_finding(self):
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {"status": "triaged"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.finding.refresh_from_db()
+        self.assertEqual(self.finding.status, Finding.Status.TRIAGED)
+        event = AuditEvent.objects.get(action="finding.updated")
+        self.assertIn("status", event.metadata["changed_fields"])
+
+    def test_invalid_status_transition_is_rejected(self):
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {"status": "resolved"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("status", response.data)
+        self.finding.refresh_from_db()
+        self.assertEqual(self.finding.status, Finding.Status.NEW)
+
+    def test_resolving_requires_a_resolution_note(self):
+        self.finding.status = Finding.Status.IN_PROGRESS
+        self.finding.save(update_fields=["status"])
+
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {"status": "resolved"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("resolution_note", response.data)
+
+    def test_resolving_with_note_succeeds(self):
+        self.finding.status = Finding.Status.IN_PROGRESS
+        self.finding.save(update_fields=["status"])
+
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {"status": "resolved", "resolution_note": "Patched OpenSSH to 9.6."},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.finding.refresh_from_db()
+        self.assertEqual(self.finding.status, Finding.Status.RESOLVED)
+        self.assertEqual(self.finding.resolution_note, "Patched OpenSSH to 9.6.")
+
+    def test_resolved_finding_can_be_reopened(self):
+        self.finding.status = Finding.Status.RESOLVED
+        self.finding.resolution_note = "Closed earlier."
+        self.finding.save(update_fields=["status", "resolution_note"])
+
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {"status": "triaged"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.finding.refresh_from_db()
+        self.assertEqual(self.finding.status, Finding.Status.TRIAGED)
+
+    def test_auditor_cannot_update_a_finding(self):
+        self.client.force_authenticate(self.auditor)
+
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {"status": "triaged"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_asset_owner_can_update_finding_on_owned_asset(self):
+        self.client.force_authenticate(self.asset_owner)
+
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {"status": "triaged"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_asset_owner_cannot_update_finding_on_unowned_asset(self):
+        unowned_finding = Finding.objects.create(
+            tenant=self.tenant,
+            asset=self.unowned_asset,
+            title="Unowned asset finding",
+        )
+        self.client.force_authenticate(self.asset_owner)
+
+        response = self.client.patch(
+            reverse("finding-detail", args=[unowned_finding.id]),
+            {"status": "triaged"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_assignee_must_be_an_active_tenant_member(self):
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {"assigned_to": self.stranger.id},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("assigned_to", response.data)
+
+    def test_source_provenance_fields_are_read_only(self):
+        response = self.client.patch(
+            reverse("finding-detail", args=[self.finding.id]),
+            {
+                "source_severity": "low",
+                "source": "tampered",
+                "source_ref": "CVE-1999-0001",
+                "title": "Renamed",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.finding.refresh_from_db()
+        self.assertEqual(self.finding.source_severity, Finding.Severity.CRITICAL)
+        self.assertEqual(self.finding.source, "lab-scanner")
+        self.assertEqual(self.finding.source_ref, "CVE-2026-0001")
+        self.assertEqual(self.finding.title, "Outdated OpenSSH")
+
+    def test_status_and_severity_filters(self):
+        Finding.objects.create(
+            tenant=self.tenant,
+            asset=self.asset,
+            title="Medium web issue",
+            source_severity=Finding.Severity.MEDIUM,
+        )
+
+        response = self.client.get(self.url, {"status": "new", "severity": "critical"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["title"], "Outdated OpenSSH")
+
+    def test_unauthenticated_requests_are_rejected(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

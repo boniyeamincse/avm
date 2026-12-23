@@ -263,3 +263,94 @@ class AuditEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.action} {self.object_type}:{self.object_id}"
+
+class Finding(models.Model):
+    """Normalized finding with immutable source provenance and manual triage state."""
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        TRIAGED = "triaged", "Triaged"
+        ASSIGNED = "assigned", "Assigned"
+        IN_PROGRESS = "in_progress", "In progress"
+        RESOLVED = "resolved", "Resolved"
+        FALSE_POSITIVE = "false_positive", "False positive"
+
+    class Severity(models.TextChoices):
+        CRITICAL = "critical", "Critical"
+        HIGH = "high", "High"
+        MEDIUM = "medium", "Medium"
+        LOW = "low", "Low"
+        INFO = "info", "Informational"
+
+    class Confidence(models.TextChoices):
+        HIGH = "high", "High"
+        MEDIUM = "medium", "Medium"
+        LOW = "low", "Low"
+
+    ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+        Status.NEW: {Status.TRIAGED, Status.FALSE_POSITIVE},
+        Status.TRIAGED: {Status.ASSIGNED, Status.IN_PROGRESS, Status.FALSE_POSITIVE},
+        Status.ASSIGNED: {Status.IN_PROGRESS, Status.TRIAGED, Status.FALSE_POSITIVE},
+        Status.IN_PROGRESS: {Status.RESOLVED, Status.TRIAGED, Status.FALSE_POSITIVE},
+        Status.RESOLVED: {Status.TRIAGED},
+        Status.FALSE_POSITIVE: {Status.TRIAGED},
+    }
+
+    CLOSING_STATUSES = {Status.RESOLVED, Status.FALSE_POSITIVE}
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name="findings",
+    )
+    asset = models.ForeignKey(
+        Asset,
+        on_delete=models.PROTECT,
+        related_name="findings",
+    )
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    source_severity = models.CharField(
+        max_length=16,
+        choices=Severity.choices,
+        default=Severity.MEDIUM,
+    )
+    source_confidence = models.CharField(
+        max_length=16,
+        choices=Confidence.choices,
+        default=Confidence.MEDIUM,
+    )
+    source = models.CharField(max_length=64, default="manual")
+    source_ref = models.CharField(max_length=256, blank=True)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.NEW,
+    )
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_findings",
+    )
+    resolution_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "id"]
+        indexes = [
+            models.Index(
+                fields=["tenant", "status"],
+                name="finding_tenant_status_idx",
+            ),
+            models.Index(
+                fields=["tenant", "asset"],
+                name="finding_tenant_asset_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.status})"

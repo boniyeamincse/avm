@@ -26,13 +26,13 @@ The paths below are copied from the original project idea. Release mapping is in
 | `GET` | `/api/v1/scans/` | List scan history | V1 | Proposed only; not implemented |
 | `POST` | `/api/v1/scans/{id}/start/` | Start a scan | V1 | Proposed only; not implemented |
 | `POST` | `/api/v1/scans/{id}/cancel/` | Cancel a scan | V1 | Proposed only; not implemented |
-| `GET` | `/api/v1/findings/` | List vulnerability findings | V1 | Proposed only; not implemented |
+| `GET` | `/api/v1/findings/` | List vulnerability findings | V1 | Implemented and covered by tests |
 | `GET` | `/api/v1/vulnerabilities/` | List vulnerability records | V1.1 candidate | Proposed only; not implemented |
 | `POST` | `/api/v1/remediations/` | Create a remediation record | V1 | Proposed only; not implemented |
 | `GET` | `/api/v1/reports/` | Access reports | V1.1 candidate | Proposed only; not implemented |
 | `GET` | `/api/v1/integrations/` | Read integration status | V1.2 candidate | Proposed only; not implemented |
 
-**Count:** 11 operations in the original proposal; two collection routes are implemented and tested. Release assignments are inferred from the current product roadmap and require approval.
+**Count:** 11 operations in the original proposal; three routes (assets create/list, findings list) are implemented and tested. Release assignments are inferred from the current product roadmap and require approval.
 
 ## 3. Implemented API contracts
 
@@ -158,7 +158,7 @@ Membership/audit errors: invalid user/role, duplicate membership, or last-admin 
 
 ## 4. Remaining cross-cutting contract requirements
 
-The following requirements come from planning documents. Tenant membership, asset, authorization, and audit enforcement are implemented for the documented routes; scan, finding, remediation, reporting, and integration APIs do not exist yet.
+The following requirements come from planning documents. Tenant membership, asset, authorization, audit, and finding-triage enforcement are implemented for the documented routes; scan, remediation, reporting, and integration APIs do not exist yet.
 
 - Derive tenant context from authenticated membership; do not trust a tenant ID supplied by the caller as authorization. This is implemented for current asset, authorization, membership, and audit routes.
 - Authorize every object read/write and every list/export operation within the tenant boundary.
@@ -199,14 +199,14 @@ The original route list is not sufficient to complete the V1 journeys in the PRD
 |:---|:---|:---|:---|
 | List allowed scan profiles | `GET /api/v1/scan-profiles/` | The UI must select only server-approved profiles; client-supplied arbitrary scanner options are not allowed. | Inferred; profile ownership TBD |
 | Inspect job and run state | `GET /api/v1/scans/{scan_id}/`, `GET /api/v1/scans/{scan_id}/runs/`, `GET /api/v1/scans/{scan_id}/runs/{run_id}/` | Users need job/run state and safe failure details after create/start/cancel. | Inferred; decide whether `id` is a job or run ID |
-| Read/update a finding | `GET /api/v1/findings/{finding_id}/`, `PATCH /api/v1/findings/{finding_id}/` | V1 triage, assignment, disposition, and resolution notes need detail and controlled updates. | Inferred; state transition rules TBD |
+| Read/update a finding | `GET /api/v1/findings/{finding_id}/`, `PATCH /api/v1/findings/{finding_id}/` | V1 triage, assignment, disposition, and resolution notes need detail and controlled updates. | Implemented; status transitions and resolution-note rules enforced; no create endpoint (intake only) |
 | List/read/update remediation | `GET /api/v1/remediations/`, `GET /api/v1/remediations/{remediation_id}/`, `PATCH /api/v1/remediations/{remediation_id}/` | V1 supports manual assignment/status and resolution notes; verification remains V1.1. | Inferred; fields and permissions TBD |
 
 The candidate paths use the existing `/api/v1/` convention but remain subject to resource-model review. The initial backend uses Django sessions and exposes no API login endpoint. When OIDC is selected, decide whether authentication remains at a reverse proxy/identity gateway or whether AVM needs explicit callback/session endpoints.
 
 ### Release placement requiring confirmation
 
-- V1: assets, authorization/scope review, membership administration, and tenant-scoped audit reads are implemented; scan jobs/runs, findings, and manual remediation APIs remain to be implemented.
+- V1: assets, authorization/scope review, membership administration, tenant-scoped audit reads, and finding triage are implemented; scan jobs/runs and manual remediation APIs remain to be implemented.
 - V1.1 candidate: vulnerability-intelligence query, reports, risk-priority details, recommended fix guidance, severity-based SLA due dates, and verification operations.
 - V1.2 candidate: Wazuh and other connector management/status operations. A generic integration-status route should not imply that every provider is available in V1.
 

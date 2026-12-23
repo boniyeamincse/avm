@@ -552,6 +552,132 @@ paths:
           description: Requester or tenant administrator permission required.
         '404':
           description: Authorization request not found in this tenant.
+  /api/v1/findings/:
+    get:
+      operationId: findings_list
+      description: |-
+        Tenant-scoped triage surface for findings.
+
+        Findings enter through assessment intake (not exposed while scanning is
+        gated by DEC-003); this API supports list, detail, and controlled triage
+        updates. Source severity, confidence, and provenance are read-only and a
+        finding can never be moved to a "verified" state in V1.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - Findings
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFindingList'
+          description: ''
+  /api/v1/findings/{id}/:
+    get:
+      operationId: findings_retrieve
+      description: |-
+        Tenant-scoped triage surface for findings.
+
+        Findings enter through assessment intake (not exposed while scanning is
+        gated by DEC-003); this API supports list, detail, and controlled triage
+        updates. Source severity, confidence, and provenance are read-only and a
+        finding can never be moved to a "verified" state in V1.
+      parameters:
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this finding.
+        required: true
+      tags:
+      - Findings
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Finding'
+          description: ''
+    patch:
+      operationId: findings_partial_update
+      description: |-
+        Tenant-scoped triage surface for findings.
+
+        Findings enter through assessment intake (not exposed while scanning is
+        gated by DEC-003); this API supports list, detail, and controlled triage
+        updates. Source severity, confidence, and provenance are read-only and a
+        finding can never be moved to a "verified" state in V1.
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Required for unsafe requests authenticated with a Django session.
+        required: true
+      - in: header
+        name: X-Tenant-ID
+        schema:
+          type: string
+          format: uuid
+        description: Optional when the authenticated user has one active tenant membership;
+          required when the user has multiple active memberships. Must name a tenant
+          where the user has an active membership.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this finding.
+        required: true
+      tags:
+      - Findings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFindingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFindingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFindingRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Finding'
+          description: ''
   /api/v1/memberships/:
     get:
       operationId: memberships_list
@@ -1061,6 +1187,80 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `revoked` - Revoked
+    Finding:
+      type: object
+      description: Read-mostly triage view; source provenance fields are immutable.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        source_severity:
+          allOf:
+          - $ref: '#/components/schemas/SourceSeverityEnum'
+          readOnly: true
+        source_confidence:
+          allOf:
+          - $ref: '#/components/schemas/SourceConfidenceEnum'
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+        source_ref:
+          type: string
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/FindingStatusEnum'
+        assigned_to:
+          type: integer
+          nullable: true
+        resolution_note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - asset
+      - created_at
+      - description
+      - id
+      - source
+      - source_confidence
+      - source_ref
+      - source_severity
+      - title
+      - updated_at
+    FindingStatusEnum:
+      enum:
+      - new
+      - triaged
+      - assigned
+      - in_progress
+      - resolved
+      - false_positive
+      type: string
+      description: |-
+        * `new` - New
+        * `triaged` - Triaged
+        * `assigned` - Assigned
+        * `in_progress` - In progress
+        * `resolved` - Resolved
+        * `false_positive` - False positive
     PaginatedAssetList:
       type: object
       required:
@@ -1130,6 +1330,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuthorizationRequest'
+    PaginatedFindingList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
     PaginatedTenantMembershipList:
       type: object
       required:
@@ -1173,6 +1396,17 @@ components:
           nullable: true
         is_active:
           type: boolean
+    PatchedFindingRequest:
+      type: object
+      description: Read-mostly triage view; source provenance fields are immutable.
+      properties:
+        status:
+          $ref: '#/components/schemas/FindingStatusEnum'
+        assigned_to:
+          type: integer
+          nullable: true
+        resolution_note:
+          type: string
     PatchedTenantMembershipRequest:
       type: object
       properties:
@@ -1194,6 +1428,30 @@ components:
         * `analyst` - Security analyst
         * `asset_owner` - Asset owner
         * `auditor` - Read-only auditor
+    SourceConfidenceEnum:
+      enum:
+      - high
+      - medium
+      - low
+      type: string
+      description: |-
+        * `high` - High
+        * `medium` - Medium
+        * `low` - Low
+    SourceSeverityEnum:
+      enum:
+      - critical
+      - high
+      - medium
+      - low
+      - info
+      type: string
+      description: |-
+        * `critical` - Critical
+        * `high` - High
+        * `medium` - Medium
+        * `low` - Low
+        * `info` - Informational
     TenantMembership:
       type: object
       properties:

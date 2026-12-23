@@ -19,14 +19,16 @@ from .models import (
     AuditEvent,
     AuthorizationEvent,
     AuthorizationRequest,
+    Finding,
     TenantMembership,
 )
-from .permissions import AssetRolePermission
+from .permissions import AssetRolePermission, FindingRolePermission
 from .serializers import (
     AssetSerializer,
     AuditEventSerializer,
     AuthorizationDecisionSerializer,
     AuthorizationRequestSerializer,
+    FindingSerializer,
     TenantMembershipSerializer,
 )
 from .tenant_context import TenantContextMixin
@@ -448,3 +450,81 @@ class AuditEventViewSet(
             if value:
                 queryset = queryset.filter(**{field: value[:128]})
         return queryset
+
+@extend_schema_view(
+    list=extend_schema(
+        operation_id="findings_list",
+        tags=["Findings"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    retrieve=extend_schema(
+        operation_id="findings_retrieve",
+        tags=["Findings"],
+        parameters=[TENANT_CONTEXT_PARAMETER],
+    ),
+    partial_update=extend_schema(
+        operation_id="findings_partial_update",
+        tags=["Findings"],
+        parameters=[TENANT_CONTEXT_PARAMETER, CSRF_TOKEN_PARAMETER],
+    ),
+)
+class FindingViewSet(
+    TenantContextMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Tenant-scoped triage surface for findings.
+
+    Findings enter through assessment intake (not exposed while scanning is
+    gated by DEC-003); this API supports list, detail, and controlled triage
+    updates. Source severity, confidence, and provenance are read-only and a
+    finding can never be moved to a "verified" state in V1.
+    """
+
+    serializer_class = FindingSerializer
+    permission_classes = [FindingRolePermission]
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_queryset(self):
+        queryset = Finding.objects.filter(
+            tenant=self.get_tenant()
+        ).select_related("asset", "assigned_to")
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        severity_filter = self.request.query_params.get("severity")
+        if severity_filter:
+            queryset = queryset.filter(source_severity=severity_filter)
+        asset_filter = self.request.query_params.get("asset")
+        if asset_filter:
+            queryset = queryset.filter(asset_id=asset_filter)
+        return queryset
+
+    def perform_update(self, serializer):
+        tenant = self.get_tenant()
+        with transaction.atomic():
+            instance = serializer.instance
+            previous = {
+                "status": instance.status,
+                "assigned_to_id": instance.assigned_to_id,
+                "resolution_note": instance.resolution_note,
+            }
+            finding = serializer.save()
+            changed_fields = [
+                field
+                for field, value in previous.items()
+                if value != getattr(finding, field)
+            ]
+            record_audit_event(
+                tenant=tenant,
+                actor=self.request.user,
+                action="finding.updated",
+                object_type="finding",
+                object_id=finding.pk,
+                metadata={
+                    "changed_fields": changed_fields,
+                    "status": finding.status,
+                },
+            )

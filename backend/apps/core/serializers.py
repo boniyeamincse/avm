@@ -6,6 +6,7 @@ from .models import (
     AuditEvent,
     AuthorizationEvent,
     AuthorizationRequest,
+    Finding,
     TenantMembership,
 )
 
@@ -258,3 +259,93 @@ class AuditEventSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+class FindingSerializer(serializers.ModelSerializer):
+    """Read-mostly triage view; source provenance fields are immutable."""
+
+    assigned_to = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = Finding
+        fields = [
+            "id",
+            "asset",
+            "title",
+            "description",
+            "source_severity",
+            "source_confidence",
+            "source",
+            "source_ref",
+            "status",
+            "assigned_to",
+            "resolution_note",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "asset",
+            "title",
+            "description",
+            "source_severity",
+            "source_confidence",
+            "source",
+            "source_ref",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate_assigned_to(self, assigned_to):
+        if assigned_to is None:
+            return assigned_to
+
+        tenant = self.context["tenant"]
+        has_membership = TenantMembership.objects.filter(
+            tenant=tenant,
+            user=assigned_to,
+            is_active=True,
+        ).exists()
+        if not has_membership:
+            raise serializers.ValidationError(
+                "The assignee must have an active membership in this tenant."
+            )
+        return assigned_to
+
+    def validate(self, attrs):
+        if self.instance is None:
+            raise serializers.ValidationError("Findings are created by assessment intake, not the API.")
+
+        new_status = attrs.get("status", self.instance.status)
+        resolution_note = attrs.get(
+            "resolution_note", self.instance.resolution_note
+        )
+        status_changed = "status" in attrs and new_status != self.instance.status
+
+        if status_changed:
+            allowed = Finding.ALLOWED_TRANSITIONS.get(self.instance.status, set())
+            if new_status not in allowed:
+                raise serializers.ValidationError(
+                    {
+                        "status": (
+                            f"Cannot move from '{self.instance.status}' "
+                            f"to '{new_status}'."
+                        )
+                    }
+                )
+            if new_status in Finding.CLOSING_STATUSES and not resolution_note.strip():
+                raise serializers.ValidationError(
+                    {
+                        "resolution_note": (
+                            "A resolution note is required to mark a finding "
+                            f"as '{new_status}'."
+                        )
+                    }
+                )
+
+        if "resolution_note" in attrs:
+            attrs["resolution_note"] = resolution_note.strip()
+        return attrs
